@@ -223,6 +223,26 @@ main { padding: 12px 12px 90px; max-width: 640px; margin: 0 auto; }
 .hbar-fill { height: 100%; border-radius: 999px; }
 .hbar-val { width: 34px; text-align: right; font-size: .76rem; font-weight: 700; flex-shrink: 0; }
 
+.kpi-line { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.kpi-line .big { font-size: 1.7rem; font-weight: 800; }
+.kpi-line .delta { font-size: .76rem; font-weight: 700; }
+.kpi-line .delta.up { color: var(--verde); }
+.kpi-line .delta.down { color: var(--rojo); }
+.bar-chart { display: flex; align-items: flex-end; gap: 8px; height: 110px; padding-top: 6px; margin-left: 4px; }
+.bar-chart .col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 6px; }
+.bar-chart .barra-sla { width: 100%; border-radius: 5px 5px 3px 3px; background: var(--card-3); }
+.bar-chart .barra-sla.hoy { background: var(--accent); }
+.bar-chart .lbl { font-size: .64rem; color: var(--text-muted); }
+.bar-chart .val { font-size: .62rem; color: var(--text-dim); font-weight: 700; }
+.target-line { position: relative; }
+.target-line::before {
+  content: ""; position: absolute; left: -4px; right: 0; top: 20%;
+  border-top: 1.5px dashed rgba(138,168,152,.6);
+}
+.target-line .tgt-lbl {
+  position: absolute; left: -4px; top: calc(20% - 15px); font-size: .58rem; color: var(--text-muted);
+}
+
 /* ---------- Mas: menu de gestion ---------- */
 .menu-list { display: flex; flex-direction: column; margin-bottom: 14px; }
 .divider-label { font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); font-weight: 700; margin: 2px 2px 8px; }

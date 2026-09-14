@@ -310,7 +310,64 @@
   // ================================================================
   // ANALITICAS
   // ================================================================
+  const DIAS_CORTOS = ["Dom", "Lun", "Mar", "Mie", "Jue", "Vie", "Sab"];
+
+  function fechaLocalYMD(d) {
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+
+  // Cumplimiento de SLA de los ultimos 7 dias, calculado con datos reales
+  // (no inventados): /api/pendientes ya trae toda la agenda, sin filtro de
+  // fecha, asi que se puede agrupar por dia de "Fecha y hora del evento".
+  // Un pendiente de un dia anterior que nunca se atendio queda "Vencido"
+  // para siempre (ver clasificar_semaforo en el backend), asi que para
+  // dias pasados "cumplido" = Status Atendido; para hoy, en cambio, la
+  // mayoria todavia no vencio, asi que "cumplido" = no vencido todavia
+  // (mismo criterio que el KPI de Inicio).
+  function renderSlaSemanal() {
+    const hoy = new Date();
+    const dias = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(hoy);
+      d.setDate(hoy.getDate() - i);
+      dias.push({ ymd: fechaLocalYMD(d), esHoy: i === 0, etiqueta: i === 0 ? "Hoy" : DIAS_CORTOS[d.getDay()] });
+    }
+    const porDia = dias.map((dia) => {
+      const items = pendientesCache.filter((p) => (p.fecha_evento || "").slice(0, 10) === dia.ymd);
+      if (!items.length) return { ...dia, pct: null };
+      const cumplidos = dia.esHoy
+        ? items.filter((p) => p.semaforo_color !== "rojo").length
+        : items.filter((p) => p.semaforo_color === "gris").length;
+      return { ...dia, pct: Math.round(100 * cumplidos / items.length) };
+    });
+
+    $("#an-sla-chart").innerHTML = `<span class="tgt-lbl">80%</span>` + porDia.map((d) => `
+      <div class="col">
+        <span class="val">${d.pct === null ? "–" : d.pct + "%"}</span>
+        <div class="barra-sla ${d.esHoy ? "hoy" : ""}" style="height:${d.pct === null ? 4 : Math.max(4, d.pct)}%"></div>
+        <span class="lbl">${d.etiqueta}</span>
+      </div>`).join("");
+
+    const conDatos = porDia.filter((d) => d.pct !== null);
+    const hoyDato = porDia[porDia.length - 1];
+    if (!conDatos.length || hoyDato.pct === null) {
+      $("#an-sla-kpi").innerHTML = `<span class="big">–</span>`;
+      return;
+    }
+    const otros = conDatos.filter((d) => !d.esHoy);
+    const promedioOtros = otros.length ? otros.reduce((s, d) => s + d.pct, 0) / otros.length : null;
+    let deltaHtml = "";
+    if (promedioOtros !== null) {
+      const delta = Math.round(hoyDato.pct - promedioOtros);
+      const clase = delta >= 0 ? "up" : "down";
+      const signo = delta >= 0 ? "+" : "";
+      deltaHtml = `<span class="delta ${clase}">${signo}${delta} pts vs. promedio de la semana</span>`;
+    }
+    $("#an-sla-kpi").innerHTML = `<span class="big">${hoyDato.pct}%</span>${deltaHtml}`;
+  }
+
   function renderAnaliticas() {
+    renderSlaSemanal();
     const activos = pendientesCache.filter((p) => p.semaforo_color !== "gris");
     const total = pendientesCache.length || 1;
     const porEstado = { verde: 0, amarillo: 0, rojo: 0, gris: 0 };
