@@ -13,13 +13,28 @@ es un frontend distinto sobre los mismos datos.
 
 - Login con el mismo usuario/contrasena de la app de escritorio (solo
   Supervisor, Ejecutivo o Master pueden entrar; un Agente recibe error).
-- Ver los pendientes de todos los agentes visibles segun el rol (Master:
-  todos: Ejecutivo/Supervisor: solo su campana o las que tenga asignadas),
-  con el mismo semaforo verde/amarillo/rojo que la vista de escritorio.
-- Reasignar un pendiente a otro agente.
-- Ver el estado en vivo (conectado / en mute) de los agentes.
+- **Inicio**: dashboard con vencidos ahora, agentes en mute y cumplimiento
+  del dia, mas el semaforo agregado por campana y los pendientes
+  prioritarios, todo filtrado segun el rol (Master: todo; Ejecutivo/
+  Supervisor: su campana o las que tenga asignadas).
+- **Pendientes**: la lista con semaforo verde/amarillo/rojo de escritorio,
+  con chips de filtro (Vencidos / Por vencer / Priorizados) y accion
+  directa de reasignar.
+- **Seguimiento**: al tocar "Seguimiento" en un pendiente se abre su hilo
+  de comentarios (misma hoja `AGENDA_SEGUIMIENTO` que usa escritorio) para
+  dejar o leer notas de avance sin salir del pendiente.
+- **En vivo**: agentes conectados/en mute ahora, con los muteados
+  agrupados arriba (lo unico realmente accionable).
+- **Analiticas**: pendientes por estado ahora, ranking de agentes con mas
+  vencidos y cumplimiento por campana.
+- **Mas**: para Ejecutivo/Master, alta de agentes (usuario/rol/campana) y
+  alta de campanas nuevas; para cualquier rol admin, empujar configuracion
+  remota (umbrales de semaforo) a un agente conectado, igual que hace
+  escritorio via la hoja `CONFIG_REMOTA`.
 - Instalable como app ("Agregar a pantalla de inicio") en Android e iOS,
-  funciona a pantalla completa como una app nativa.
+  funciona a pantalla completa como una app nativa, con la pantalla de
+  carga y las animaciones (latido de "en vivo", vencido, toasts) portadas
+  1:1 desde `mdy_call_reminder.py`.
 
 ## Arquitectura
 

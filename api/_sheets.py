@@ -84,6 +84,40 @@ def hoja_estado_en_vivo():
     return _libro().worksheet("ESTADO_EN_VIVO")
 
 
+def _worksheet_o_crear(nombre, headers):
+    """Como las conectar_hoja_* de escritorio: si la pestana todavia no
+    existe (nunca se uso esa funcion desde ningun lado) la crea con su
+    encabezado, en vez de fallar."""
+    libro = _libro()
+    try:
+        return libro.worksheet(nombre)
+    except gspread.exceptions.WorksheetNotFound:
+        ws = libro.add_worksheet(title=nombre, rows=1000, cols=len(headers) + 2)
+        ws.update("A1", [headers])
+        return ws
+
+
+SEGUIMIENTO_HEADERS = ["Fila agenda", "Usuario", "Nombre del agente", "Fecha y hora", "Comentario"]
+CONFIG_REMOTA_HEADERS = ["Usuario", "Config JSON", "Aplicado", "Fecha"]
+CAMPANAS_HEADERS = ["Nombre"]
+AGENTS_HEADERS = [
+    "Usuario", "Nombre del Agente", "Campana", "Contrasena",
+    "Fecha de Alta", "Debe Cambiar Clave", "Rol", "Campanas asignadas",
+]
+
+
+def hoja_seguimiento():
+    return _worksheet_o_crear("AGENDA_SEGUIMIENTO", SEGUIMIENTO_HEADERS)
+
+
+def hoja_config_remota():
+    return _worksheet_o_crear("CONFIG_REMOTA", CONFIG_REMOTA_HEADERS)
+
+
+def hoja_campanas():
+    return _worksheet_o_crear("Campanas", CAMPANAS_HEADERS)
+
+
 def hash_password(texto):
     return hashlib.sha256(texto.encode("utf-8")).hexdigest()
 
@@ -235,3 +269,103 @@ def conectado_ahora(registro_estado):
     except Exception:
         return False
     return (datetime.now() - dt).total_seconds() <= UMBRAL_LATIDO_SEG
+
+
+# =====================================================
+# SEGUIMIENTO (hilo de comentarios de un pendiente)
+# =====================================================
+def listar_seguimientos(worksheet, fila_agenda):
+    if worksheet is None:
+        return []
+    registros = worksheet.get_all_records()
+    fila_norm = str(fila_agenda)
+    resultado = [r for r in registros if str(r.get("Fila agenda", "")).strip() == fila_norm]
+    resultado.sort(key=lambda r: str(r.get("Fecha y hora", "")))
+    return resultado
+
+
+def agregar_seguimiento(worksheet, fila_agenda, usuario, nombre_agente, comentario):
+    if worksheet is None or not (comentario or "").strip():
+        return False
+    ahora = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    worksheet.append_row([str(fila_agenda), usuario or "", nombre_agente or "", ahora, comentario.strip()])
+    return True
+
+
+# =====================================================
+# CAMPANAS (lista maestra)
+# =====================================================
+def listar_campanas(worksheet):
+    if worksheet is None:
+        return []
+    valores = worksheet.col_values(1)[1:]
+    nombres = {v.strip() for v in valores if v and v.strip()}
+    return sorted(nombres, key=str.lower)
+
+
+def crear_campana(worksheet, nombre):
+    if worksheet is None or not nombre or not nombre.strip():
+        return False
+    nombre = nombre.strip()
+    existentes = {n.lower() for n in listar_campanas(worksheet)}
+    if nombre.lower() in existentes:
+        return False
+    worksheet.append_row([nombre])
+    return True
+
+
+# =====================================================
+# GESTION DE AGENTES (alta / edicion de rol y campana)
+# =====================================================
+def crear_agente(worksheet, usuario, nombre, campana, password_plano, rol=ROL_AGENTE, campanas_asignadas=None):
+    if worksheet is None:
+        return False
+    fecha_alta = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    worksheet.append_row([
+        usuario.strip(), nombre.strip(), campana.strip(),
+        hash_password(password_plano), fecha_alta, "Si", rol or ROL_AGENTE,
+        ", ".join(c.strip() for c in (campanas_asignadas or []) if c.strip()),
+    ])
+    return True
+
+
+def actualizar_agente(worksheet, fila, nombre=None, campana=None, rol=None, campanas_asignadas=None):
+    if worksheet is None or fila is None:
+        return False
+    if nombre is not None:
+        worksheet.update_cell(fila, AGENTS_HEADERS.index("Nombre del Agente") + 1, nombre.strip())
+    if campana is not None:
+        worksheet.update_cell(fila, AGENTS_HEADERS.index("Campana") + 1, campana.strip())
+    if rol is not None:
+        worksheet.update_cell(fila, AGENTS_HEADERS.index("Rol") + 1, rol)
+    if campanas_asignadas is not None:
+        texto = ", ".join(c.strip() for c in campanas_asignadas if c.strip())
+        worksheet.update_cell(fila, AGENTS_HEADERS.index("Campanas asignadas") + 1, texto)
+    return True
+
+
+# =====================================================
+# CONFIGURACION REMOTA (empujar ajustes a un agente conectado)
+# =====================================================
+def _fila_usuario_config_remota(worksheet, usuario):
+    usuario_norm = (usuario or "").strip().lower()
+    celdas_usuario = worksheet.col_values(1)
+    for i, valor in enumerate(celdas_usuario):
+        if i == 0:
+            continue
+        if str(valor).strip().lower() == usuario_norm:
+            return i + 1
+    return None
+
+
+def enviar_config_remota(worksheet, usuario, config_parcial):
+    if worksheet is None:
+        return False
+    ahora = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    valores = [usuario or "", json.dumps(config_parcial), "No", ahora]
+    fila_existente = _fila_usuario_config_remota(worksheet, usuario)
+    if fila_existente:
+        worksheet.update(f"A{fila_existente}:D{fila_existente}", [valores])
+    else:
+        worksheet.append_row(valores)
+    return True

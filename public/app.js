@@ -10,13 +10,28 @@
   try { sesion = JSON.parse(localStorage.getItem(LS_SESION) || "null"); } catch (_) {}
 
   let pollTimer = null;
-  let agentesCache = [];
+  let agentesCache = [];       // agentes (rol Agente) para reasignar
+  let pendientesCache = [];    // ultima lista de /api/pendientes
+  let estadoCache = [];        // ultima lista de /api/estado
+  let campanasCache = [];      // nombres de campana
+  let filtroPendientes = "todos";
 
   const $ = (sel) => document.querySelector(sel);
+  const esGestion = () => sesion && (sesion.rol === "Ejecutivo" || sesion.rol === "Master");
+
+  function escapeHtml(s) {
+    return String(s || "").replace(/[&<>"']/g, (c) => (
+      { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+    ));
+  }
 
   function mostrarToast(msg) {
     const el = $("#toast");
     el.textContent = msg;
+    el.hidden = true;
+    // Forzar reflow para que la animacion CSS (toast-in) se reinicie
+    // incluso si el toast ya estaba visible por un mensaje anterior.
+    void el.offsetWidth;
     el.hidden = false;
     clearTimeout(mostrarToast._t);
     mostrarToast._t = setTimeout(() => { el.hidden = true; }, 3200);
@@ -38,19 +53,17 @@
     return data;
   }
 
-  // ---------- Login ----------
+  // ---------- Login / sesion ----------
   function mostrarPanel() {
     $("#pantalla-login").hidden = true;
+    $("#pantalla-seguimiento").hidden = true;
     $("#pantalla-panel").hidden = false;
     $("#topbar-nombre").textContent = sesion.nombre || sesion.usuario;
     $("#topbar-rol").textContent = sesion.rol;
-    cargarPendientes();
-    cargarAgentes();
+    $("#mas-admin").hidden = !esGestion();
+    cargarTodo();
     if (pollTimer) clearInterval(pollTimer);
-    pollTimer = setInterval(() => {
-      cargarPendientes(true);
-      cargarAgentes(true);
-    }, POLL_MS);
+    pollTimer = setInterval(() => cargarTodo(true), POLL_MS);
   }
 
   function cerrarSesion() {
@@ -60,6 +73,7 @@
     localStorage.removeItem(LS_SESION);
     if (pollTimer) clearInterval(pollTimer);
     $("#pantalla-panel").hidden = true;
+    $("#pantalla-seguimiento").hidden = true;
     $("#pantalla-login").hidden = false;
   }
 
@@ -93,62 +107,148 @@
 
   $("#btn-salir").addEventListener("click", cerrarSesion);
 
-  // ---------- Tabs ----------
-  document.querySelectorAll(".tab").forEach((btn) => {
+  // ---------- Tabs (barra inferior) ----------
+  document.querySelectorAll(".tab-item").forEach((btn) => {
     btn.addEventListener("click", () => {
-      document.querySelectorAll(".tab").forEach((b) => b.classList.remove("activa"));
+      document.querySelectorAll(".tab-item").forEach((b) => b.classList.remove("activa"));
       document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("activa"));
       btn.classList.add("activa");
       $("#tab-" + btn.dataset.tab).classList.add("activa");
     });
   });
 
-  // ---------- Pendientes ----------
-  function escapeHtml(s) {
-    return String(s || "").replace(/[&<>"']/g, (c) => (
-      { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
-    ));
+  function cargarTodo(silencioso) {
+    cargarPendientes(silencioso);
+    cargarAgentes(silencioso);
   }
 
-  function renderPendientes(items) {
-    const cont = $("#lista-pendientes");
-    if (!items.length) {
-      cont.innerHTML = '<div class="vacio">Sin pendientes por ahora.</div>';
-      return;
-    }
-    cont.innerHTML = items.map((p) => {
-      const detalle = [p.asunto, p.motivo, p.detalle, p.customer_id ? "Customer ID: " + p.customer_id : "", p.sot ? "SOT: " + p.sot : ""]
-        .filter(Boolean).map(escapeHtml).join("\n");
-      const prioridad = String(p.prioridad || "").toLowerCase().startsWith("s")
-        ? `<div class="card-prioridad">★ Priorizado${p.asignado_por ? " por " + escapeHtml(p.asignado_por) : ""}</div>` : "";
-      return `
-        <div class="card color-${p.semaforo_color}" data-fila="${p.fila}" data-usuario="${escapeHtml(p.usuario)}">
-          <div class="card-fila-top">
-            <div>
-              <div class="card-titulo">${escapeHtml(p.titulo || p.tipo || "Pendiente")}</div>
-              <div class="card-agente">${escapeHtml(p.nombre_agente)} · ${escapeHtml(p.fecha_evento)}</div>
+  // ================================================================
+  // INICIO (dashboard)
+  // ================================================================
+  function renderInicio() {
+    const vencidos = pendientesCache.filter((p) => p.semaforo_color === "rojo").length;
+    const activos = pendientesCache.filter((p) => p.semaforo_color !== "gris");
+    const enMute = estadoCache.filter((a) => a.en_mute).length;
+    const cumplimiento = activos.length
+      ? Math.round(100 * (activos.length - vencidos) / activos.length) + "%"
+      : "–";
+
+    $("#kpi-vencidos").textContent = vencidos;
+    $("#kpi-mute").textContent = enMute;
+    $("#kpi-cumplimiento").textContent = cumplimiento;
+
+    // Semaforo agregado por campana: se arma a partir de los agentes
+    // (para saber la campana de cada uno) cruzados con sus pendientes.
+    const campanaDeUsuario = {};
+    agentesCache.forEach((a) => { campanaDeUsuario[a.usuario] = a.campana; });
+    const porCampana = {};
+    pendientesCache.forEach((p) => {
+      if (p.semaforo_color === "gris") return;
+      const camp = campanaDeUsuario[p.usuario] || "Sin campana";
+      porCampana[camp] = porCampana[camp] || { verde: 0, amarillo: 0, rojo: 0 };
+      if (porCampana[camp][p.semaforo_color] !== undefined) porCampana[camp][p.semaforo_color]++;
+    });
+    const campanas = Object.keys(porCampana).sort();
+    const cont = $("#inicio-semaforo-camp");
+    if (!campanas.length) {
+      cont.innerHTML = '<div class="vacio">Sin pendientes activos.</div>';
+    } else {
+      cont.innerHTML = campanas.map((camp) => {
+        const c = porCampana[camp];
+        const total = c.verde + c.amarillo + c.rojo || 1;
+        return `
+          <div class="fila-camp">
+            <div class="fila-camp-top"><strong>${escapeHtml(camp)}</strong><span>${c.verde + c.amarillo + c.rojo} activos</span></div>
+            <div class="stack-bar">
+              <div style="background:var(--verde);width:${100 * c.verde / total}%"></div>
+              <div style="background:var(--amarillo);width:${100 * c.amarillo / total}%"></div>
+              <div style="background:var(--rojo);width:${100 * c.rojo / total}%"></div>
             </div>
-            <span class="card-badge color-${p.semaforo_color}">${escapeHtml(p.semaforo_etiqueta)}</span>
+          </div>`;
+      }).join("");
+    }
+
+    // Prioridad ahora: priorizados + vencidos, tope 4.
+    const prioridad = pendientesCache
+      .filter((p) => p.semaforo_color !== "gris" &&
+        (String(p.prioridad || "").toLowerCase().startsWith("s") || p.semaforo_color === "rojo"))
+      .slice(0, 4);
+    $("#inicio-prioridad").innerHTML = prioridad.length
+      ? prioridad.map((p) => renderCardPendiente(p)).join("")
+      : '<div class="vacio">Sin pendientes prioritarios.</div>';
+    conectarAccionesCards($("#inicio-prioridad"));
+  }
+
+  // ================================================================
+  // PENDIENTES
+  // ================================================================
+  function renderCardPendiente(p) {
+    const detalle = [p.asunto, p.motivo, p.detalle, p.customer_id ? "Customer ID: " + p.customer_id : "", p.sot ? "SOT: " + p.sot : ""]
+      .filter(Boolean).map(escapeHtml).join("\n");
+    const prioridad = String(p.prioridad || "").toLowerCase().startsWith("s")
+      ? `<div class="card-prioridad">★ Priorizado${p.asignado_por ? " por " + escapeHtml(p.asignado_por) : ""}</div>` : "";
+    return `
+      <div class="card color-${p.semaforo_color}" data-fila="${p.fila}">
+        <div class="card-fila-top">
+          <div>
+            <div class="card-titulo">${escapeHtml(p.titulo || p.tipo || "Pendiente")}</div>
+            <div class="card-agente">${escapeHtml(p.nombre_agente)} · ${escapeHtml(p.fecha_evento)}</div>
           </div>
-          ${detalle ? `<div class="card-detalle">${detalle}</div>` : ""}
-          ${prioridad}
-          <div class="card-acciones">
-            <button class="btn-reasignar" data-fila="${p.fila}">Reasignar</button>
-          </div>
-        </div>`;
-    }).join("");
-    cont.querySelectorAll(".btn-reasignar").forEach((btn) => {
-      btn.addEventListener("click", () => abrirReasignar(btn.dataset.fila, items));
+          <span class="card-badge color-${p.semaforo_color}">${escapeHtml(p.semaforo_etiqueta)}</span>
+        </div>
+        ${detalle ? `<div class="card-detalle">${detalle}</div>` : ""}
+        ${prioridad}
+        <div class="card-acciones">
+          <button class="btn-reasignar" data-accion="reasignar" data-fila="${p.fila}">Reasignar</button>
+          <button class="btn-reasignar" data-accion="seguimiento" data-fila="${p.fila}">Seguimiento</button>
+        </div>
+      </div>`;
+  }
+
+  function conectarAccionesCards(cont) {
+    cont.querySelectorAll('[data-accion="reasignar"]').forEach((btn) => {
+      btn.addEventListener("click", () => abrirReasignar(btn.dataset.fila));
+    });
+    cont.querySelectorAll('[data-accion="seguimiento"]').forEach((btn) => {
+      btn.addEventListener("click", () => abrirSeguimiento(btn.dataset.fila));
     });
   }
+
+  function pendientesFiltrados() {
+    if (filtroPendientes === "todos") return pendientesCache.filter((p) => p.semaforo_color !== "gris");
+    if (filtroPendientes === "prioridad") return pendientesCache.filter((p) => String(p.prioridad || "").toLowerCase().startsWith("s"));
+    return pendientesCache.filter((p) => p.semaforo_color === filtroPendientes);
+  }
+
+  function renderPendientes() {
+    const items = pendientesFiltrados();
+    const cont = $("#lista-pendientes");
+    cont.innerHTML = items.length
+      ? items.map(renderCardPendiente).join("")
+      : '<div class="vacio">Sin pendientes para este filtro.</div>';
+    conectarAccionesCards(cont);
+  }
+
+  document.querySelectorAll(".filtro-chip").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      document.querySelectorAll(".filtro-chip").forEach((c) => c.classList.remove("on"));
+      chip.classList.add("on");
+      filtroPendientes = chip.dataset.filtro;
+      renderPendientes();
+    });
+  });
 
   async function cargarPendientes(silencioso) {
     try {
       const data = await apiFetch("/pendientes");
-      renderPendientes(data.pendientes);
-      const pend = data.pendientes.filter((p) => p.semaforo_color !== "gris").length;
-      const rojos = data.pendientes.filter((p) => p.semaforo_color === "rojo").length;
-      $("#pend-resumen").textContent = `${pend} pendientes · ${rojos} vencidos`;
+      pendientesCache = data.pendientes;
+      renderPendientes();
+      renderInicio();
+      renderAnaliticas();
+      const activos = pendientesCache.filter((p) => p.semaforo_color !== "gris").length;
+      const rojos = pendientesCache.filter((p) => p.semaforo_color === "rojo").length;
+      $("#pend-resumen").textContent = `${activos} pendientes · ${rojos} vencidos`;
+      $("#badge-pendientes").hidden = rojos === 0;
     } catch (e) {
       if (!silencioso) mostrarToast(e.message);
     }
@@ -156,40 +256,50 @@
 
   $("#btn-refrescar-pend").addEventListener("click", () => cargarPendientes());
 
-  // ---------- Agentes en vivo ----------
-  function renderEstado(items) {
-    const cont = $("#lista-agentes");
-    if (!items.length) {
-      cont.innerHTML = '<div class="vacio">Sin agentes conectados ahora.</div>';
-      return;
-    }
-    cont.innerHTML = items.map((a) => {
-      const clase = a.en_mute ? "mute" : (a.conectado ? "on" : "");
-      const texto = a.en_mute ? "En mute" : (a.conectado ? "Conectado" : "Desconectado");
-      return `
-        <div class="card">
-          <div class="card-agente-vivo">
-            <div>
-              <span class="punto-estado ${clase}"></span>
-              <strong>${escapeHtml(a.nombre_agente || a.usuario)}</strong>
-              <div class="card-agente">${escapeHtml(a.campana)}</div>
-            </div>
-            <span class="card-badge color-${a.en_mute ? "rojo" : (a.conectado ? "verde" : "gris")}">${texto}</span>
+  // ================================================================
+  // EN VIVO
+  // ================================================================
+  function renderFilaAgenteVivo(a) {
+    const clase = a.en_mute ? "mute" : (a.conectado ? "on" : "");
+    const texto = a.en_mute ? "En mute" : (a.conectado ? "Conectado" : "Desconectado");
+    return `
+      <div class="card">
+        <div class="card-agente-vivo">
+          <div>
+            <span class="punto-estado ${clase}"></span>
+            <strong>${escapeHtml(a.nombre_agente || a.usuario)}</strong>
+            <div class="card-agente">${escapeHtml(a.campana)}</div>
           </div>
-        </div>`;
-    }).join("");
+          <span class="card-badge color-${a.en_mute ? "rojo" : (a.conectado ? "verde" : "gris")}">${texto}</span>
+        </div>
+      </div>`;
+  }
+
+  function renderEstado(items) {
+    const muteados = items.filter((a) => a.en_mute);
+    const resto = items.filter((a) => !a.en_mute);
+    $("#envivo-titulo-mute").hidden = muteados.length === 0;
+    $("#lista-mute").innerHTML = muteados.map(renderFilaAgenteVivo).join("");
+    $("#lista-agentes").innerHTML = resto.length
+      ? resto.map(renderFilaAgenteVivo).join("")
+      : '<div class="vacio">Sin agentes para mostrar.</div>';
   }
 
   async function cargarAgentes(silencioso) {
     try {
-      const [estado, ags] = await Promise.all([
+      const [estado, ags, camps] = await Promise.all([
         apiFetch("/estado"),
         apiFetch("/agentes"),
+        apiFetch("/campanas").catch(() => ({ campanas: [] })),
       ]);
-      renderEstado(estado.estado);
+      estadoCache = estado.estado;
+      renderEstado(estadoCache);
       agentesCache = ags.agentes;
-      const conectados = estado.estado.filter((a) => a.conectado).length;
-      $("#agentes-resumen").textContent = `${conectados} conectados de ${estado.estado.length}`;
+      campanasCache = camps.campanas || [];
+      renderInicio();
+      renderAnaliticas();
+      const conectados = estadoCache.filter((a) => a.conectado).length;
+      $("#agentes-resumen").textContent = `${conectados} conectados de ${estadoCache.length}`;
     } catch (e) {
       if (!silencioso) mostrarToast(e.message);
     }
@@ -197,12 +307,79 @@
 
   $("#btn-refrescar-agentes").addEventListener("click", () => cargarAgentes());
 
-  // ---------- Reasignar ----------
+  // ================================================================
+  // ANALITICAS
+  // ================================================================
+  function renderAnaliticas() {
+    const activos = pendientesCache.filter((p) => p.semaforo_color !== "gris");
+    const total = pendientesCache.length || 1;
+    const porEstado = { verde: 0, amarillo: 0, rojo: 0, gris: 0 };
+    pendientesCache.forEach((p) => { porEstado[p.semaforo_color] = (porEstado[p.semaforo_color] || 0) + 1; });
+
+    $("#an-stack").innerHTML = `
+      <div style="background:var(--verde);width:${100 * porEstado.verde / total}%"></div>
+      <div style="background:var(--amarillo);width:${100 * porEstado.amarillo / total}%"></div>
+      <div style="background:var(--rojo);width:${100 * porEstado.rojo / total}%"></div>
+      <div style="background:var(--gris);width:${100 * porEstado.gris / total}%"></div>`;
+    $("#an-legend").innerHTML = [
+      ["verde", "A tiempo", porEstado.verde], ["amarillo", "Por vencer", porEstado.amarillo],
+      ["rojo", "Vencido", porEstado.rojo], ["gris", "Atendido", porEstado.gris],
+    ].map(([color, txt, n]) => `
+      <span class="legend-item"><span class="legend-dot" style="background:var(--${color})"></span>${txt} · ${n}</span>
+    `).join("");
+
+    // Ranking de agentes con mas vencidos ahora.
+    const vencidosPorAgente = {};
+    pendientesCache.filter((p) => p.semaforo_color === "rojo").forEach((p) => {
+      const nombre = p.nombre_agente || p.usuario;
+      vencidosPorAgente[nombre] = (vencidosPorAgente[nombre] || 0) + 1;
+    });
+    const ranking = Object.entries(vencidosPorAgente).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const maxRank = ranking.length ? ranking[0][1] : 1;
+    $("#an-ranking").innerHTML = ranking.length
+      ? ranking.map(([nombre, n]) => `
+          <div class="hbar-row">
+            <span class="hbar-name">${escapeHtml(nombre)}</span>
+            <div class="hbar-track"><div class="hbar-fill" style="width:${100 * n / maxRank}%;background:var(--rojo)"></div></div>
+            <span class="hbar-val" style="color:var(--rojo)">${n}</span>
+          </div>`).join("")
+      : '<div class="vacio">Sin vencidos ahora.</div>';
+
+    // Cumplimiento por campana (colores categoricos, distintos del
+    // semaforo, para no confundir "identidad de campana" con "estado").
+    const catColores = ["#2A78D6", "#4A3AA7", "#E87BA4", "#12704A", "#8AA898"];
+    const campanaDeUsuario = {};
+    agentesCache.forEach((a) => { campanaDeUsuario[a.usuario] = a.campana; });
+    const porCampana = {};
+    activos.forEach((p) => {
+      const camp = campanaDeUsuario[p.usuario] || "Sin campana";
+      porCampana[camp] = porCampana[camp] || { total: 0, vencidos: 0 };
+      porCampana[camp].total++;
+      if (p.semaforo_color === "rojo") porCampana[camp].vencidos++;
+    });
+    const camps = Object.keys(porCampana).sort();
+    $("#an-campanas").innerHTML = camps.length
+      ? camps.map((camp, i) => {
+          const c = porCampana[camp];
+          const pct = Math.round(100 * (c.total - c.vencidos) / c.total);
+          return `
+            <div class="hbar-row">
+              <span class="hbar-name">${escapeHtml(camp)}</span>
+              <div class="hbar-track"><div class="hbar-fill" style="width:${pct}%;background:${catColores[i % catColores.length]}"></div></div>
+              <span class="hbar-val">${pct}%</span>
+            </div>`;
+        }).join("")
+      : '<div class="vacio">Sin datos todavia.</div>';
+  }
+
+  // ================================================================
+  // REASIGNAR
+  // ================================================================
   let filaEnReasignacion = null;
 
-  function abrirReasignar(fila, items) {
+  function abrirReasignar(fila) {
     filaEnReasignacion = fila;
-    const item = items.find((p) => String(p.fila) === String(fila));
+    const item = pendientesCache.find((p) => String(p.fila) === String(fila));
     $("#reasignar-detalle").textContent = item
       ? `${item.titulo || item.tipo} · actualmente: ${item.nombre_agente}` : "";
     const sel = $("#sel-nuevo-agente");
@@ -213,9 +390,7 @@
     $("#modal-reasignar").hidden = false;
   }
 
-  $("#btn-cancelar-reasignar").addEventListener("click", () => {
-    $("#modal-reasignar").hidden = true;
-  });
+  $("#btn-cancelar-reasignar").addEventListener("click", () => { $("#modal-reasignar").hidden = true; });
 
   $("#btn-confirmar-reasignar").addEventListener("click", async () => {
     const nuevoUsuario = $("#sel-nuevo-agente").value;
@@ -236,6 +411,216 @@
       err.hidden = false;
     } finally {
       btn.disabled = false;
+    }
+  });
+
+  // ================================================================
+  // SEGUIMIENTO (drill-in con hilo de comentarios)
+  // ================================================================
+  let filaEnSeguimiento = null;
+
+  async function abrirSeguimiento(fila) {
+    filaEnSeguimiento = fila;
+    const item = pendientesCache.find((p) => String(p.fila) === String(fila));
+    $("#seg-subtitulo").textContent = item ? `#${fila} · ${item.nombre_agente}` : `#${fila}`;
+    $("#seg-card-pendiente").innerHTML = item ? renderCardPendiente(item) : "";
+    conectarAccionesCards($("#seg-card-pendiente"));
+    $("#seg-hilo").innerHTML = '<div class="vacio">Cargando...</div>';
+    $("#pantalla-panel").hidden = true;
+    $("#pantalla-seguimiento").hidden = false;
+    await cargarSeguimiento();
+  }
+
+  $("#btn-volver-seguimiento").addEventListener("click", () => {
+    $("#pantalla-seguimiento").hidden = true;
+    $("#pantalla-panel").hidden = false;
+  });
+
+  async function cargarSeguimiento() {
+    try {
+      const data = await apiFetch("/seguimiento?fila=" + encodeURIComponent(filaEnSeguimiento));
+      const items = data.seguimiento;
+      $("#seg-hilo").innerHTML = items.length ? items.map((m) => {
+        const mio = sesion && m.usuario === sesion.usuario;
+        return `
+          <div class="mensaje-seg ${mio ? "mio" : ""}">
+            <div class="burbuja">
+              <div class="quien">${mio ? "Vos" : escapeHtml(m.nombre_agente || m.usuario)}</div>
+              ${escapeHtml(m.comentario)}
+              <div class="cuando">${escapeHtml(m.fecha_hora)}</div>
+            </div>
+          </div>`;
+      }).join("") : '<div class="vacio">Sin comentarios todavia.</div>';
+    } catch (e) {
+      mostrarToast(e.message);
+    }
+  }
+
+  $("#seg-enviar").addEventListener("click", async () => {
+    const input = $("#seg-input");
+    const texto = input.value.trim();
+    if (!texto) return;
+    input.disabled = true;
+    try {
+      await apiFetch("/seguimiento", {
+        method: "POST",
+        body: JSON.stringify({ fila: filaEnSeguimiento, comentario: texto }),
+      });
+      input.value = "";
+      await cargarSeguimiento();
+    } catch (e) {
+      mostrarToast(e.message);
+    } finally {
+      input.disabled = false;
+      input.focus();
+    }
+  });
+  $("#seg-input").addEventListener("keydown", (evt) => {
+    if (evt.key === "Enter") $("#seg-enviar").click();
+  });
+
+  // ================================================================
+  // MAS: gestion de agentes / campanas / config remota
+  // ================================================================
+  function cerrarModal(id) { $("#" + id).hidden = true; }
+  document.querySelectorAll("[data-cerrar-modal]").forEach((btn) => {
+    btn.addEventListener("click", () => cerrarModal(btn.dataset.cerrarModal));
+  });
+
+  // ---- Agentes ----
+  $("#btn-gestionar-agentes").addEventListener("click", async () => {
+    $("#form-nuevo-agente").hidden = true;
+    $("#modal-agentes").hidden = false;
+    await cargarGestionAgentes();
+  });
+
+  async function cargarGestionAgentes() {
+    const cont = $("#lista-gestion-agentes");
+    cont.innerHTML = '<div class="vacio">Cargando...</div>';
+    try {
+      const data = await apiFetch("/gestion/agentes");
+      cont.innerHTML = data.agentes.length ? data.agentes.map((a) => `
+        <div class="item-gestion">
+          <div>
+            <div class="nombre">${escapeHtml(a.nombre)}</div>
+            <div class="meta">${escapeHtml(a.usuario)} · ${escapeHtml(a.campana)}</div>
+          </div>
+          <span class="card-badge color-verde">${escapeHtml(a.rol)}</span>
+        </div>`).join("") : '<div class="vacio">Sin agentes todavia.</div>';
+    } catch (e) {
+      cont.innerHTML = "";
+      mostrarToast(e.message);
+    }
+  }
+
+  $("#btn-mostrar-form-agente").addEventListener("click", async () => {
+    const form = $("#form-nuevo-agente");
+    form.hidden = !form.hidden;
+    if (!form.hidden) {
+      const sel = $("#ag-campana");
+      sel.innerHTML = campanasCache.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("")
+        || '<option value="">(sin campanas cargadas)</option>';
+    }
+  });
+  $("#btn-cancelar-agente").addEventListener("click", () => { $("#form-nuevo-agente").hidden = true; });
+
+  $("#form-nuevo-agente").addEventListener("submit", async (evt) => {
+    evt.preventDefault();
+    const err = $("#ag-error");
+    err.hidden = true;
+    try {
+      await apiFetch("/gestion/agentes", {
+        method: "POST",
+        body: JSON.stringify({
+          usuario: $("#ag-usuario").value.trim(),
+          nombre: $("#ag-nombre").value.trim(),
+          campana: $("#ag-campana").value,
+          rol: $("#ag-rol").value,
+          password: $("#ag-password").value,
+        }),
+      });
+      $("#form-nuevo-agente").reset();
+      $("#form-nuevo-agente").hidden = true;
+      mostrarToast("Agente creado.");
+      await cargarGestionAgentes();
+      cargarAgentes(true);
+    } catch (e) {
+      err.textContent = e.message;
+      err.hidden = false;
+    }
+  });
+
+  // ---- Campanas ----
+  $("#btn-gestionar-campanas").addEventListener("click", async () => {
+    $("#modal-campanas").hidden = false;
+    await cargarGestionCampanas();
+  });
+
+  async function cargarGestionCampanas() {
+    const cont = $("#lista-campanas");
+    cont.innerHTML = '<div class="vacio">Cargando...</div>';
+    try {
+      const data = await apiFetch("/campanas");
+      campanasCache = data.campanas;
+      cont.innerHTML = data.campanas.length
+        ? data.campanas.map((c) => `<div class="item-gestion"><div class="nombre">${escapeHtml(c)}</div></div>`).join("")
+        : '<div class="vacio">Sin campanas todavia.</div>';
+    } catch (e) {
+      cont.innerHTML = "";
+      mostrarToast(e.message);
+    }
+  }
+
+  $("#form-nueva-campana").addEventListener("submit", async (evt) => {
+    evt.preventDefault();
+    const err = $("#camp-error");
+    err.hidden = true;
+    try {
+      await apiFetch("/campanas", {
+        method: "POST",
+        body: JSON.stringify({ nombre: $("#camp-nombre").value.trim() }),
+      });
+      $("#camp-nombre").value = "";
+      mostrarToast("Campana agregada.");
+      await cargarGestionCampanas();
+    } catch (e) {
+      err.textContent = e.message;
+      err.hidden = false;
+    }
+  });
+
+  // ---- Config remota ----
+  $("#btn-config-remota").addEventListener("click", () => {
+    const sel = $("#cr-agente");
+    sel.innerHTML = agentesCache.map((a) =>
+      `<option value="${escapeHtml(a.usuario)}">${escapeHtml(a.nombre)} (${escapeHtml(a.campana)})</option>`
+    ).join("") || '<option value="">(sin agentes)</option>';
+    $("#cr-error").hidden = true;
+    $("#modal-config-remota").hidden = false;
+  });
+  $("#btn-cancelar-cr").addEventListener("click", () => { $("#modal-config-remota").hidden = true; });
+
+  $("#btn-enviar-cr").addEventListener("click", async () => {
+    const usuario = $("#cr-agente").value;
+    const err = $("#cr-error");
+    err.hidden = true;
+    if (!usuario) return;
+    try {
+      await apiFetch("/gestion/config-remota", {
+        method: "POST",
+        body: JSON.stringify({
+          usuario,
+          config: {
+            semaforo_verde_min: Number($("#cr-verde").value) || 0,
+            semaforo_amarillo_min: Number($("#cr-amarillo").value) || 0,
+          },
+        }),
+      });
+      $("#modal-config-remota").hidden = true;
+      mostrarToast("Configuracion enviada.");
+    } catch (e) {
+      err.textContent = e.message;
+      err.hidden = false;
     }
   });
 

@@ -57,16 +57,41 @@
       <strong id="topbar-nombre">-</strong>
       <span id="topbar-rol" class="chip">-</span>
     </div>
-    <button id="btn-salir" class="btn-icono" title="Cerrar sesion">Salir</button>
   </header>
 
-  <nav class="tabs">
-    <button class="tab activa" data-tab="pendientes">Pendientes</button>
-    <button class="tab" data-tab="agentes">Agentes en vivo</button>
-  </nav>
-
   <main>
-    <section id="tab-pendientes" class="tab-panel activa">
+    <!-- ---------------- INICIO ---------------- -->
+    <section id="tab-inicio" class="tab-panel activa">
+      <div class="stat-grid">
+        <div class="stat-tile stat-rojo">
+          <div class="num" id="kpi-vencidos">–</div>
+          <div class="lbl">Vencidos<br>ahora</div>
+        </div>
+        <div class="stat-tile stat-amarillo">
+          <div class="num" id="kpi-mute">–</div>
+          <div class="lbl">Agentes<br>en mute</div>
+        </div>
+        <div class="stat-tile stat-verde">
+          <div class="num" id="kpi-cumplimiento">–</div>
+          <div class="lbl">Cumplimiento<br>de hoy</div>
+        </div>
+      </div>
+
+      <div class="section-title"><h2>Semaforo por campana</h2></div>
+      <div class="card" id="inicio-semaforo-camp"></div>
+
+      <div class="section-title"><h2>Prioridad ahora</h2></div>
+      <div class="lista" id="inicio-prioridad"></div>
+    </section>
+
+    <!-- ---------------- PENDIENTES ---------------- -->
+    <section id="tab-pendientes" class="tab-panel">
+      <div class="chiprow" id="pend-filtros">
+        <span class="filtro-chip on" data-filtro="todos">Todos</span>
+        <span class="filtro-chip" data-filtro="rojo">Vencidos</span>
+        <span class="filtro-chip" data-filtro="amarillo">Por vencer</span>
+        <span class="filtro-chip" data-filtro="prioridad">Priorizados</span>
+      </div>
       <div class="barra-refrescar">
         <span id="pend-resumen" class="resumen"></span>
         <button id="btn-refrescar-pend" class="btn-refrescar">Actualizar</button>
@@ -74,16 +99,102 @@
       <div id="lista-pendientes" class="lista"></div>
     </section>
 
-    <section id="tab-agentes" class="tab-panel">
+    <!-- ---------------- EN VIVO ---------------- -->
+    <section id="tab-envivo" class="tab-panel">
       <div class="barra-refrescar">
         <span id="agentes-resumen" class="resumen"></span>
         <button id="btn-refrescar-agentes" class="btn-refrescar">Actualizar</button>
       </div>
+      <div class="section-title" id="envivo-titulo-mute" hidden><h2 class="titulo-rojo">En mute ahora</h2></div>
+      <div id="lista-mute" class="lista"></div>
+      <div class="section-title"><h2>Conectados</h2></div>
       <div id="lista-agentes" class="lista"></div>
     </section>
+
+    <!-- ---------------- ANALITICAS ---------------- -->
+    <section id="tab-analiticas" class="tab-panel">
+      <div class="card">
+        <div class="section-title"><h2>Pendientes por estado ahora</h2></div>
+        <div class="stack-bar" id="an-stack"></div>
+        <div class="legend-row" id="an-legend"></div>
+      </div>
+      <div class="card">
+        <div class="section-title"><h2>Mas vencidos ahora</h2></div>
+        <div id="an-ranking"></div>
+      </div>
+      <div class="card">
+        <div class="section-title"><h2>Cumplimiento por campana</h2></div>
+        <div id="an-campanas"></div>
+      </div>
+    </section>
+
+    <!-- ---------------- MAS (gestion) ---------------- -->
+    <section id="tab-mas" class="tab-panel">
+      <div class="menu-list card" id="mas-admin" hidden>
+        <div class="divider-label">Administracion</div>
+        <div class="menu-item" id="btn-gestionar-agentes">
+          <div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.2" r="3"/><path d="M3.5 20c0-3.3 2.5-6 5.5-6s5.5 2.7 5.5 6"/><circle cx="17.2" cy="9.3" r="2.3"/><path d="M15.8 14.2c2 .3 3.6 2.1 3.7 4.4"/></svg></div>
+          <div class="txt"><div class="t1">Gestionar agentes</div><div class="t2">Alta, rol y campana</div></div>
+          <span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 6 7-6 7"/></svg></span>
+        </div>
+        <div class="menu-item" id="btn-gestionar-campanas">
+          <div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5v3a1 1 0 0 0 1 1h1.6l6.9 3.8v-12.6L6.6 9.5H5a1 1 0 0 0-1 1Z"/><path d="M13.5 6.3a5 5 0 0 1 0 11.4"/></svg></div>
+          <div class="txt"><div class="t1">Campanas</div><div class="t2">Lista maestra</div></div>
+          <span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 6 7-6 7"/></svg></span>
+        </div>
+      </div>
+
+      <div class="menu-list card">
+        <div class="divider-label">Herramientas</div>
+        <div class="menu-item" id="btn-config-remota">
+          <div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v9"/><path d="m8.5 9.5 3.5 3.5 3.5-3.5"/><path d="M5 16.5v2a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></div>
+          <div class="txt"><div class="t1">Configuracion remota</div><div class="t2">Empujar semaforo a un agente</div></div>
+          <span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 6 7-6 7"/></svg></span>
+        </div>
+      </div>
+
+      <div class="menu-list card">
+        <div class="divider-label">Cuenta</div>
+        <div class="menu-item peligro" id="btn-salir">
+          <div class="ic ic-peligro"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 20.5H6a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2h4"/><path d="m16 16.5 4.5-4.5-4.5-4.5"/><path d="M20.5 12h-11"/></svg></div>
+          <div class="txt"><div class="t1">Cerrar sesion</div></div>
+        </div>
+      </div>
+
+      <div class="pie-marca">MDY Call Reminder Admin<br>version 2026.09.14</div>
+    </section>
   </main>
+
+  <nav class="tabbar">
+    <button class="tab-item activa" data-tab="inicio"><span class="tab-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 4l8 7.5"/><path d="M6 10v9a1 1 0 0 0 1 1h3v-5h4v5h3a1 1 0 0 0 1-1v-9"/></svg></span><span>Inicio</span></button>
+    <button class="tab-item" data-tab="pendientes"><span class="tab-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11"/><path d="M9 12h11"/><path d="M9 18h11"/><path d="m4 6 1.4 1.4L8 4.6"/><path d="m4 12 1.4 1.4L8 10.6"/><path d="m4 18 1.4 1.4L8 16.6"/></svg></span><span>Pendientes</span><span class="dot-badge" id="badge-pendientes" hidden></span></button>
+    <button class="tab-item" data-tab="envivo"><span class="tab-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-7 4 14 2-7h6"/></svg></span><span>En vivo</span></button>
+    <button class="tab-item" data-tab="analiticas"><span class="tab-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V11"/><path d="M10 20V4"/><path d="M16 20v-8"/><path d="M3 20h18"/></svg></span><span>Analiticas</span></button>
+    <button class="tab-item" data-tab="mas"><span class="tab-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></span><span>Mas</span></button>
+  </nav>
 </div>
 
+<!-- ---------------- SEGUIMIENTO (drill-in) ---------------- -->
+<div id="pantalla-seguimiento" class="pantalla" hidden>
+  <header class="topbar">
+    <button id="btn-volver-seguimiento" class="btn-icono">←</button>
+    <div>
+      <strong>Seguimiento</strong>
+      <div class="sub" id="seg-subtitulo"></div>
+    </div>
+  </header>
+  <main id="seg-main">
+    <div id="seg-card-pendiente"></div>
+    <div class="section-title"><h2>Historial</h2></div>
+    <div id="seg-hilo" class="lista"></div>
+  </main>
+  <div class="compose-bar">
+    <input id="seg-input" placeholder="Escribir una nota de seguimiento...">
+    <button id="seg-enviar" class="send-btn">➤</button>
+  </div>
+</div>
+
+<!-- ---------------- MODALES ---------------- -->
 <div id="modal-reasignar" class="modal" hidden>
   <div class="modal-caja">
     <h2>Reasignar pendiente</h2>
@@ -94,6 +205,73 @@
     <div class="modal-botones">
       <button id="btn-cancelar-reasignar" class="btn-secundario">Cancelar</button>
       <button id="btn-confirmar-reasignar" class="btn-primario">Reasignar</button>
+    </div>
+  </div>
+</div>
+
+<div id="modal-agentes" class="modal" hidden>
+  <div class="modal-caja modal-alta">
+    <div class="modal-caja-header">
+      <h2>Agentes</h2>
+      <button class="btn-icono" data-cerrar-modal="modal-agentes">✕</button>
+    </div>
+    <div id="lista-gestion-agentes" class="lista"></div>
+    <button class="btn-secundario" id="btn-mostrar-form-agente" style="margin-top:12px">+ Nuevo agente</button>
+    <form id="form-nuevo-agente" hidden>
+      <label>Usuario</label>
+      <input id="ag-usuario" required>
+      <label>Nombre</label>
+      <input id="ag-nombre" required>
+      <label>Campana</label>
+      <select id="ag-campana" required></select>
+      <label>Rol</label>
+      <select id="ag-rol">
+        <option value="Agente">Agente</option>
+        <option value="Supervisor">Supervisor</option>
+        <option value="Ejecutivo">Ejecutivo</option>
+        <option value="Master">Master</option>
+      </select>
+      <label>Contrasena inicial</label>
+      <input id="ag-password" type="password" required>
+      <p id="ag-error" class="error" hidden></p>
+      <div class="modal-botones">
+        <button type="button" class="btn-secundario" id="btn-cancelar-agente">Cancelar</button>
+        <button type="submit" class="btn-primario">Crear</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="modal-campanas" class="modal" hidden>
+  <div class="modal-caja">
+    <div class="modal-caja-header">
+      <h2>Campanas</h2>
+      <button class="btn-icono" data-cerrar-modal="modal-campanas">✕</button>
+    </div>
+    <div id="lista-campanas" class="lista"></div>
+    <form id="form-nueva-campana" style="margin-top:12px">
+      <label>Nombre de la nueva campana</label>
+      <input id="camp-nombre" required>
+      <p id="camp-error" class="error" hidden></p>
+      <button type="submit" class="btn-primario" style="margin-top:12px">Agregar</button>
+    </form>
+  </div>
+</div>
+
+<div id="modal-config-remota" class="modal" hidden>
+  <div class="modal-caja">
+    <h2>Configuracion remota</h2>
+    <p class="modal-detalle">Se aplica en el proximo sondeo del agente (unos segundos).</p>
+    <label>Agente</label>
+    <select id="cr-agente"></select>
+    <label>Semaforo verde (min. antes del evento)</label>
+    <input id="cr-verde" type="number" min="0" value="30">
+    <label>Semaforo amarillo (min. antes del evento)</label>
+    <input id="cr-amarillo" type="number" min="0" value="0">
+    <p id="cr-error" class="error" hidden></p>
+    <div class="modal-botones">
+      <button id="btn-cancelar-cr" class="btn-secundario">Cancelar</button>
+      <button id="btn-enviar-cr" class="btn-primario">Enviar</button>
     </div>
   </div>
 </div>

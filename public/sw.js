@@ -7,10 +7,10 @@
 // archivo) un fix en styles.css/app.js quedaba invisible para cualquiera
 // que ya hubiera abierto la app una vez, porque el navegador seguia
 // sirviendo la copia vieja guardada localmente para siempre.
-const CACHE = "mdy-panel-v3";
+const CACHE = "mdy-panel-v4";
 const ARCHIVOS_ESTATICOS = [
   "/", "/index.html", "/styles.css", "/app.js", "/manifest.json",
-  "/icons/icon-192.png", "/icons/icon-512.png",
+  "/icons/icon-192.png", "/icons/icon-512.png", "/icons/favicon-32.png",
 ];
 
 self.addEventListener("install", (evt) => {
