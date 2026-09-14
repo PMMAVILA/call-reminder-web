@@ -239,6 +239,49 @@
     }
   });
 
+  // ---------- Carga (splash) ----------
+  // Mismas formulas que _fase_eq / _fase_dot en mdy_call_reminder.py: no
+  // son valores inventados, son la curva coseno exacta del isotipo y del
+  // fade de puntos del splash de escritorio.
+  function faseEq(t, delay, periodo = 1.3) {
+    const fase = (((t - delay) % periodo) + periodo) % periodo / periodo;
+    return 0.45 + 0.55 * (0.5 - 0.5 * Math.cos(2 * Math.PI * fase));
+  }
+  function faseDot(t, delay, periodo = 1.2) {
+    const fase = (((t - delay) % periodo) + periodo) % periodo / periodo;
+    return 0.25 + 0.75 * (0.5 - 0.5 * Math.cos(2 * Math.PI * fase));
+  }
+
+  let cargaInterval = null;
+
+  function iniciarAnimacionCarga() {
+    const t0 = Date.now();
+    const delaysBarras = [0.3, 0.1, 0, 0.2, 0.4];
+    const delaysPuntos = [0, 0.2, 0.4];
+    const barras = delaysBarras.map((_, i) => $(`#carga-barra-${i}`));
+    const puntos = delaysPuntos.map((_, i) => $(`#carga-punto-${i}`));
+    const slider = $("#carga-slider");
+    cargaInterval = setInterval(() => {
+      const t = (Date.now() - t0) / 1000;
+      delaysBarras.forEach((d, i) => {
+        if (barras[i]) barras[i].style.height = Math.round(faseEq(t, d) * 60) + "px";
+      });
+      delaysPuntos.forEach((d, i) => {
+        if (puntos[i]) puntos[i].style.opacity = faseDot(t, d).toFixed(2);
+      });
+      if (slider) {
+        const periodo = 1.4;
+        const fase = ((t % periodo) + periodo) % periodo / periodo;
+        slider.style.left = Math.round((-0.6 + fase * 2.2) * 100) + "%";
+      }
+    }, 40);
+  }
+
+  function ocultarCarga() {
+    if (cargaInterval) clearInterval(cargaInterval);
+    $("#pantalla-carga").hidden = true;
+  }
+
   // ---------- Arranque ----------
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
@@ -246,7 +289,16 @@
     });
   }
 
-  if (token && sesion) {
-    mostrarPanel();
-  }
+  iniciarAnimacionCarga();
+  const inicioCarga = Date.now();
+  const DURACION_MIN_CARGA_MS = 700; // que se alcance a ver la marca, no un parpadeo
+
+  setTimeout(() => {
+    if (token && sesion) {
+      mostrarPanel();
+    } else {
+      $("#pantalla-login").hidden = false;
+    }
+    ocultarCarga();
+  }, Math.max(0, DURACION_MIN_CARGA_MS - (Date.now() - inicioCarga)));
 })();

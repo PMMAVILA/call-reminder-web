@@ -1,15 +1,28 @@
 :root {
-  --bg: #0f172a;
-  --card: #1e293b;
-  --card-2: #273449;
-  --text: #e2e8f0;
-  --text-dim: #94a3b8;
-  --accent: #38bdf8;
-  --verde: #22c55e;
-  --amarillo: #eab308;
-  --rojo: #ef4444;
-  --gris: #64748b;
-  --error: #f87171;
+  /* Paleta tomada 1:1 del diccionario COLORS de mdy_call_reminder.py (la
+     app de escritorio real): jade sobre fondo menta claro, no un tema
+     oscuro inventado aparte. */
+  --bg: #F4F8F5;
+  --card: #FFFFFF;
+  --card-2: #EDF3EE;
+  --card-3: #DCEEE3;
+  --border: #DCE7DE;
+  --text: #16301F;
+  --text-dim: #5C8B71;
+  --text-muted: #8AA898;
+  --accent: #188A5C;
+  --accent-dim: #12704A;
+  --accent-glow: #2FA876;
+  --accent-ink: #FFFFFF;
+  --verde: #188A5C;
+  --amarillo: #C6821E;
+  --rojo: #C0433C;
+  --gris: #9FB3A6;
+  --error: #C0433C;
+  /* Fondo de la pantalla de carga: jade oscuro, igual que el splash de
+     escritorio (COLORS["jade_dark"] / COLORS["jade_light"]). */
+  --jade-dark: #0D5A3C;
+  --jade-light: #2FA876;
 }
 
 * { box-sizing: border-box; }
@@ -31,6 +44,28 @@ html, body {
 
 .pantalla { min-height: 100vh; }
 
+/* ---------- Carga (splash de arranque/reconexion) ---------- */
+/* Recreacion 1:1 de la pantalla de conexion de escritorio: mismo fondo
+   jade_dark, mismo isotipo de 5 barras con la curva coseno de _fase_eq
+   (periodo 1.3s, desfases 0.3/0.1/0/0.2/0.4), mismo fade de puntos de
+   _fase_dot y misma barra deslizante indeterminada. */
+#pantalla-carga {
+  position: fixed; inset: 0; z-index: 50;
+  background: var(--jade-dark); color: #FFFFFF;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+.carga-isotipo { display: flex; align-items: flex-end; gap: 7px; height: 60px; margin-bottom: 26px; }
+.carga-isotipo .barra { width: 11px; border-radius: 4px; background: var(--jade-light); }
+.carga-marca { font-size: 1.15rem; font-weight: 800; }
+.carga-sub { font-size: .74rem; color: #8FBFA4; margin-top: 6px; }
+.carga-puntos { font-size: .74rem; color: #8FBFA4; margin-top: 18px; }
+.carga-puntos span { display: inline-block; }
+.carga-track {
+  width: 220px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.12);
+  margin-top: 14px; position: relative; overflow: hidden;
+}
+.carga-slider { position: absolute; top: 0; width: 35%; height: 100%; border-radius: 3px; background: var(--jade-light); }
+
 /* ---------- Login ---------- */
 #pantalla-login {
   display: flex;
@@ -47,10 +82,11 @@ html, body {
   border-radius: 16px;
   padding: 28px 24px;
   text-align: center;
-  box-shadow: 0 10px 30px rgba(0,0,0,.35);
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 30px rgba(22,48,31,.08);
 }
 
-.login-logo { width: 64px; height: 64px; border-radius: 16px; margin-bottom: 12px; }
+.login-logo { width: 64px; height: 64px; margin-bottom: 12px; }
 .login-card h1 { font-size: 1.3rem; margin: 0 0 4px; }
 .login-sub { color: var(--text-dim); font-size: .85rem; margin: 0 0 20px; }
 
@@ -58,7 +94,7 @@ html, body {
 #form-login label { font-size: .78rem; color: var(--text-dim); margin-top: 10px; }
 #form-login input {
   background: var(--card-2);
-  border: 1px solid #334155;
+  border: 1px solid var(--border);
   color: var(--text);
   border-radius: 10px;
   padding: 12px;
@@ -71,7 +107,7 @@ button { font-family: inherit; cursor: pointer; }
 #btn-login {
   margin-top: 18px;
   background: var(--accent);
-  color: #08202f;
+  color: var(--accent-ink);
   border: none;
   border-radius: 10px;
   padding: 13px;
@@ -90,6 +126,7 @@ button { font-family: inherit; cursor: pointer; }
   padding: 14px 16px;
   padding-top: max(14px, env(safe-area-inset-top));
   background: var(--card);
+  border-bottom: 1px solid var(--border);
   position: sticky;
   top: 0;
   z-index: 5;
@@ -98,14 +135,15 @@ button { font-family: inherit; cursor: pointer; }
   display: inline-block;
   margin-left: 8px;
   font-size: .7rem;
-  background: var(--card-2);
+  background: rgba(24,138,92,.12);
   color: var(--accent);
   padding: 2px 8px;
   border-radius: 999px;
+  font-weight: 700;
 }
 .btn-icono {
-  background: transparent;
-  border: 1px solid #334155;
+  background: var(--card-2);
+  border: 1px solid var(--border);
   color: var(--text-dim);
   border-radius: 8px;
   padding: 8px 12px;
@@ -115,7 +153,7 @@ button { font-family: inherit; cursor: pointer; }
 .tabs {
   display: flex;
   background: var(--card);
-  border-bottom: 1px solid #0b1220;
+  border-bottom: 1px solid var(--border);
   position: sticky;
   top: 56px;
   z-index: 4;
@@ -158,12 +196,24 @@ main { padding: 12px 12px 90px; max-width: 640px; margin: 0 auto; }
   background: var(--card);
   border-radius: 14px;
   padding: 14px;
+  border: 1px solid var(--border);
   border-left: 5px solid var(--gris);
+  box-shadow: 0 1px 2px rgba(22,48,31,.05);
 }
 .card.color-verde { border-left-color: var(--verde); }
 .card.color-amarillo { border-left-color: var(--amarillo); }
 .card.color-rojo { border-left-color: var(--rojo); }
 .card.color-gris { border-left-color: var(--gris); opacity: .7; }
+
+/* "Vencido" respira en rojo: version para lista, atenuada, de
+   _destellar_borde (en escritorio alterna el borde de TODA la ventana
+   ambar/normal 6 veces ante un critico; en un feed que se scrollea eso
+   seria molesto, asi que queda como una respiracion lenta y continua). */
+@keyframes respirar-rojo {
+  0%, 100% { box-shadow: 0 1px 2px rgba(22,48,31,.05), 0 0 0 0 rgba(192,67,60,0); }
+  50%      { box-shadow: 0 1px 2px rgba(22,48,31,.05), 0 0 0 4px rgba(192,67,60,.16); }
+}
+.card.color-rojo { animation: respirar-rojo 2.4s ease-in-out infinite; }
 
 .card-fila-top {
   display: flex;
@@ -179,10 +229,10 @@ main { padding: 12px 12px 90px; max-width: 640px; margin: 0 auto; }
   border-radius: 999px;
   white-space: nowrap;
 }
-.card-badge.color-verde { background: rgba(34,197,94,.15); color: var(--verde); }
-.card-badge.color-amarillo { background: rgba(234,179,8,.15); color: var(--amarillo); }
-.card-badge.color-rojo { background: rgba(239,68,68,.15); color: var(--rojo); }
-.card-badge.color-gris { background: rgba(100,116,139,.2); color: var(--gris); }
+.card-badge.color-verde { background: rgba(24,138,92,.13); color: var(--verde); }
+.card-badge.color-amarillo { background: rgba(198,130,30,.15); color: var(--amarillo); }
+.card-badge.color-rojo { background: rgba(192,67,60,.13); color: var(--rojo); }
+.card-badge.color-gris { background: rgba(159,179,166,.3); color: #5C8B71; }
 
 .card-agente { color: var(--text-dim); font-size: .82rem; margin-top: 2px; }
 .card-detalle { font-size: .82rem; color: var(--text-dim); margin-top: 8px; white-space: pre-line; }
@@ -190,7 +240,8 @@ main { padding: 12px 12px 90px; max-width: 640px; margin: 0 auto; }
   display: inline-block;
   margin-top: 8px;
   font-size: .72rem;
-  color: #fbbf24;
+  color: var(--amarillo);
+  font-weight: 600;
 }
 
 .card-acciones { margin-top: 10px; display: flex; gap: 8px; }
@@ -201,6 +252,7 @@ main { padding: 12px 12px 90px; max-width: 640px; margin: 0 auto; }
   border-radius: 8px;
   padding: 8px 12px;
   font-size: .78rem;
+  font-weight: 600;
 }
 
 .card-agente-vivo { display: flex; align-items: center; justify-content: space-between; }
@@ -208,16 +260,32 @@ main { padding: 12px 12px 90px; max-width: 640px; margin: 0 auto; }
   width: 10px; height: 10px; border-radius: 50%;
   display: inline-block; margin-right: 8px;
   background: var(--gris);
+  position: relative;
 }
 .punto-estado.on { background: var(--verde); }
 .punto-estado.mute { background: var(--rojo); }
+
+/* El anillo que "late" es literalmente el "Ultimo latido" que
+   ESTADO_EN_VIVO recibe del agente cada 20s (ver _latido_estado_en_vivo
+   en escritorio) - no es un efecto decorativo suelto. */
+.punto-estado.on::after {
+  content: "";
+  position: absolute; inset: -4px; border-radius: 50%;
+  border: 1.5px solid var(--verde);
+  animation: latido 1.8s cubic-bezier(.4,0,.3,1) infinite;
+}
+@keyframes latido {
+  0%   { transform: scale(.6); opacity: .7; }
+  70%  { transform: scale(2.1); opacity: 0; }
+  100% { opacity: 0; }
+}
 
 .vacio { text-align: center; color: var(--text-dim); padding: 40px 10px; font-size: .9rem; }
 
 /* ---------- Modal ---------- */
 .modal {
   position: fixed; inset: 0;
-  background: rgba(0,0,0,.55);
+  background: rgba(22,48,31,.45);
   display: flex; align-items: flex-end; justify-content: center;
   z-index: 20;
 }
@@ -233,7 +301,7 @@ main { padding: 12px 12px 90px; max-width: 640px; margin: 0 auto; }
 .modal-caja select {
   width: 100%;
   background: var(--card-2);
-  border: 1px solid #334155;
+  border: 1px solid var(--border);
   color: var(--text);
   border-radius: 10px;
   padding: 12px;
@@ -243,20 +311,32 @@ main { padding: 12px 12px 90px; max-width: 640px; margin: 0 auto; }
 .btn-primario, .btn-secundario {
   flex: 1; border: none; border-radius: 10px; padding: 12px; font-size: .9rem; font-weight: 600;
 }
-.btn-primario { background: var(--accent); color: #08202f; }
+.btn-primario { background: var(--accent); color: var(--accent-ink); }
 .btn-secundario { background: var(--card-2); color: var(--text-dim); }
 
+/* Toast: mismo tratamiento visual que el popup neutro de escritorio
+   (fondo oscuro, texto blanco) con entrada/salida deslizada en vez de
+   los pasos de alpha -0.08/200ms de tkinter (aca CSS anima continuo al
+   mismo resultado). Duracion mas corta que el popup de escritorio (que
+   sostiene 8s): ahi es un recordatorio para alguien en llamada, aca es
+   solo la confirmacion de una accion puntual. */
+@keyframes toast-in {
+  0%   { transform: translate(-50%, 16px); opacity: 0; }
+  12%  { transform: translate(-50%, 0);    opacity: 1; }
+  85%  { transform: translate(-50%, 0);    opacity: 1; }
+  100% { transform: translate(-50%, 6px);  opacity: 0; }
+}
 .toast {
   position: fixed;
   bottom: 20px; left: 50%;
-  transform: translateX(-50%);
-  background: #0f172a;
-  border: 1px solid var(--accent);
-  color: var(--text);
+  background: var(--text);
+  color: #FFFFFF;
   padding: 10px 16px;
   border-radius: 10px;
   font-size: .85rem;
+  font-weight: 600;
   z-index: 30;
+  animation: toast-in 3.2s ease-in-out 1 both;
 }
 
 @media (min-width: 480px) {

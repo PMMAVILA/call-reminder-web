@@ -1,4 +1,4 @@
-# MDY Panel Movil
+# MDY Call Reminder Admin
 
 Web movil responsiva e instalable (PWA) para que **Supervisor / Ejecutivo /
 Master** vean los pendientes y administren el sistema desde el celular, sin

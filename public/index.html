@@ -3,21 +3,42 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>MDY Panel Movil</title>
-<meta name="theme-color" content="#0f172a">
+<title>MDY Call Reminder Admin</title>
+<meta name="theme-color" content="#0D5A3C">
 <link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icons/favicon-32.png" sizes="32x32">
+<link rel="icon" href="/icons/icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="MDY Panel">
+<meta name="apple-mobile-web-app-title" content="MDY Admin">
 <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
 
-<div id="pantalla-login" class="pantalla">
+<!-- Recreacion 1:1 de la pantalla de conexion de escritorio: isotipo de
+     5 barras (eqPulse), puntos de carga (dotFade) y barra deslizante -
+     ver _fase_eq/_fase_dot en mdy_call_reminder.py. Logica en app.js. -->
+<div id="pantalla-carga">
+  <div class="carga-isotipo">
+    <div class="barra" id="carga-barra-0"></div>
+    <div class="barra" id="carga-barra-1"></div>
+    <div class="barra" id="carga-barra-2"></div>
+    <div class="barra" id="carga-barra-3"></div>
+    <div class="barra" id="carga-barra-4"></div>
+  </div>
+  <div class="carga-marca">MDY Call Reminder</div>
+  <div class="carga-sub">Conectando con Google Sheets...</div>
+  <div class="carga-puntos">
+    Iniciando conexiones<span id="carga-punto-0">.</span><span id="carga-punto-1">.</span><span id="carga-punto-2">.</span>
+  </div>
+  <div class="carga-track"><div class="carga-slider" id="carga-slider"></div></div>
+</div>
+
+<div id="pantalla-login" class="pantalla" hidden>
   <div class="login-card">
     <img src="/icons/icon-192.png" alt="" class="login-logo">
-    <h1>MDY Panel Movil</h1>
+    <h1>MDY Call Reminder Admin</h1>
     <p class="login-sub">Pendientes, agentes en vivo y reasignacion</p>
     <form id="form-login">
       <label>Usuario</label>
