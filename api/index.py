@@ -38,6 +38,15 @@ def _error(msg, code=400):
     return jsonify({"ok": False, "error": msg}), code
 
 
+@app.errorhandler(Exception)
+def _error_no_manejado(e):
+    """Red de seguridad: sin esto, cualquier excepcion no prevista devuelve
+    la pagina de error HTML por defecto de Flask/Vercel en vez de JSON, y el
+    frontend (que siempre espera JSON) la muestra como el generico "Error
+    del servidor" sin decir cual fue el problema real."""
+    return jsonify({"ok": False, "error": f"Error interno: {e}"}), 500
+
+
 def _requerir_sesion():
     sesion = sesion_desde_request(request)
     if not sesion:
@@ -72,7 +81,10 @@ def login():
         "campana": str(registro.get("Campana", "")).strip(),
         "campanas_asignadas": sh.campanas_asignadas_de_registro(registro),
     }
-    token = crear_token(sesion)
+    try:
+        token = crear_token(sesion)
+    except Exception as e:
+        return _error(f"Error de configuracion del servidor: {e}", 500)
     return jsonify({"ok": True, "token": token, "sesion": sesion})
 
 
