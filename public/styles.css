@@ -210,6 +210,16 @@ main { padding: 12px 12px 90px; max-width: 640px; margin: 0 auto; }
 }
 .filtro-chip.on { background: rgba(24,138,92,.12); color: var(--accent); border-color: rgba(24,138,92,.3); }
 
+/* Chips de plataforma (guia de instalacion): mismo look que .filtro-chip
+   pero con su propia clase para no compartir el listener de filtrado de
+   Pendientes (ambos usaban .filtro-chip antes; un click en "iPhone" del
+   modal de instalar terminaba vaciando la lista de Pendientes). */
+.plat-chip {
+  flex-shrink: 0; font-size: .78rem; font-weight: 600; padding: 8px 14px; border-radius: 999px;
+  background: var(--card-2); color: var(--text-dim); border: 1px solid transparent;
+}
+.plat-chip.on { background: rgba(24,138,92,.12); color: var(--accent); border-color: rgba(24,138,92,.3); }
+
 /* ---------- Analiticas ---------- */
 .stack-bar { display: flex; height: 16px; border-radius: 999px; overflow: hidden; gap: 2px; }
 .stack-bar > div { height: 100%; }
@@ -300,6 +310,12 @@ main { padding: 12px 12px 90px; max-width: 640px; margin: 0 auto; }
 .item-gestion:last-child { border-bottom: none; }
 .item-gestion .nombre { font-weight: 700; font-size: .88rem; }
 .item-gestion .meta { font-size: .76rem; color: var(--text-dim); }
+
+/* ---------- Guia de instalacion ---------- */
+.guia-instalar { margin-top: 14px; font-size: .86rem; line-height: 1.5; }
+.guia-instalar ol { padding-left: 20px; margin: 0; }
+.guia-instalar li { margin-bottom: 10px; }
+.guia-instalar li:last-child { margin-bottom: 0; }
 
 .barra-refrescar {
   display: flex;

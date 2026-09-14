@@ -369,3 +369,126 @@ def enviar_config_remota(worksheet, usuario, config_parcial):
     else:
         worksheet.append_row(valores)
     return True
+
+
+# =====================================================
+# NOTIFICACIONES PUSH (suscripciones + control de ya-notificado)
+# =====================================================
+PUSH_SUBS_HEADERS = ["Usuario", "Endpoint", "Suscripcion JSON", "Fecha"]
+PUSH_NOTIFICADOS_HEADERS = ["Clave", "Fecha"]
+
+
+def hoja_push_subs():
+    return _worksheet_o_crear("PUSH_SUBS", PUSH_SUBS_HEADERS)
+
+
+def hoja_push_notificados():
+    return _worksheet_o_crear("PUSH_NOTIFICADOS", PUSH_NOTIFICADOS_HEADERS)
+
+
+def guardar_suscripcion(worksheet, usuario, suscripcion):
+    """Upsert por Endpoint (un mismo endpoint = un mismo dispositivo/
+    navegador ya suscripto no debe duplicarse aunque el usuario reinstale
+    o vuelva a activar las notificaciones)."""
+    if worksheet is None:
+        return False
+    endpoint = suscripcion.get("endpoint", "")
+    if not endpoint:
+        return False
+    ahora = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    valores = [usuario or "", endpoint, json.dumps(suscripcion), ahora]
+    endpoints = worksheet.col_values(2)
+    fila_existente = None
+    for i, valor in enumerate(endpoints):
+        if i == 0:
+            continue
+        if valor == endpoint:
+            fila_existente = i + 1
+            break
+    if fila_existente:
+        worksheet.update(f"A{fila_existente}:D{fila_existente}", [valores])
+    else:
+        worksheet.append_row(valores)
+    return True
+
+
+def eliminar_suscripcion(worksheet, endpoint):
+    if worksheet is None or not endpoint:
+        return False
+    endpoints = worksheet.col_values(2)
+    for i, valor in enumerate(endpoints):
+        if i == 0:
+            continue
+        if valor == endpoint:
+            worksheet.delete_rows(i + 1)
+            return True
+    return False
+
+
+def listar_suscripciones(worksheet, usuarios=None):
+    """Todas las suscripciones, o solo las de 'usuarios' (lista/set de
+    nombres de usuario) si se pasa ese filtro."""
+    if worksheet is None:
+        return []
+    registros = worksheet.get_all_records()
+    filtro = ({u.strip().lower() for u in usuarios} if usuarios is not None else None)
+    resultado = []
+    for r in registros:
+        if filtro is not None and str(r.get("Usuario", "")).strip().lower() not in filtro:
+            continue
+        try:
+            sub = json.loads(r.get("Suscripcion JSON", "") or "{}")
+        except Exception:
+            continue
+        if sub.get("endpoint"):
+            resultado.append({"usuario": r.get("Usuario", ""), "suscripcion": sub})
+    return resultado
+
+
+def ya_notificado(worksheet, clave):
+    if worksheet is None:
+        return True  # ante la duda, no golpear el push service de mas
+    claves = worksheet.col_values(1)
+    return clave in claves[1:]
+
+
+def marcar_notificado(worksheet, clave):
+    if worksheet is None:
+        return False
+    ahora = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    worksheet.append_row([clave, ahora])
+    return True
+
+
+def usuarios_admin_con_alcance(worksheet_agentes, campana):
+    """Usuarios (Supervisor/Ejecutivo/Master) cuyo alcance de campana
+    incluye 'campana': Master siempre; Ejecutivo/Supervisor si no tienen
+    restriccion de campanas asignadas, o si 'campana' esta entre las
+    suyas/la propia. Se usa para saber a quien avisarle un evento critico
+    de una campana especifica."""
+    if worksheet_agentes is None:
+        return []
+    campana_norm = (campana or "").strip().lower()
+    resultado = []
+    for r in worksheet_agentes.get_all_records():
+        rol = rol_de_registro(r)
+        if rol not in ROLES_ADMIN:
+            continue
+        usuario = str(r.get("Usuario", "")).strip()
+        if not usuario:
+            continue
+        if rol == ROL_MASTER:
+            resultado.append(usuario)
+            continue
+        asignadas = {c.strip().lower() for c in campanas_asignadas_de_registro(r)}
+        if asignadas:
+            if campana_norm in asignadas:
+                resultado.append(usuario)
+            continue
+        propia = str(r.get("Campana", "")).strip().lower()
+        if rol == ROL_SUPERVISOR:
+            if propia == campana_norm:
+                resultado.append(usuario)
+        else:  # Ejecutivo sin restriccion asignada: ve todas
+            resultado.append(usuario)
+    return resultado

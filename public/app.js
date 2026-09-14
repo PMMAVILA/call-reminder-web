@@ -61,7 +61,9 @@
     $("#topbar-nombre").textContent = sesion.nombre || sesion.usuario;
     $("#topbar-rol").textContent = sesion.rol;
     $("#mas-admin").hidden = !esGestion();
+    $("#btn-verificar-push").hidden = sesion.rol !== "Master";
     cargarTodo();
+    actualizarEstadoPush();
     if (pollTimer) clearInterval(pollTimer);
     pollTimer = setInterval(() => cargarTodo(true), POLL_MS);
   }
@@ -679,6 +681,92 @@
       err.textContent = e.message;
       err.hidden = false;
     }
+  });
+
+  // ================================================================
+  // NOTIFICACIONES PUSH
+  // ================================================================
+  function urlBase64ToUint8Array(base64url) {
+    const pad = "=".repeat((4 - (base64url.length % 4)) % 4);
+    const base64 = (base64url + pad).replace(/-/g, "+").replace(/_/g, "/");
+    const raw = atob(base64);
+    return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
+  }
+
+  function pushSoportado() {
+    return "serviceWorker" in navigator && "PushManager" in window && window.isSecureContext;
+  }
+
+  async function suscripcionActual() {
+    if (!pushSoportado()) return null;
+    const reg = await navigator.serviceWorker.ready;
+    return reg.pushManager.getSubscription();
+  }
+
+  async function actualizarEstadoPush() {
+    const txt = $("#push-estado");
+    if (!pushSoportado()) {
+      txt.textContent = "No disponible en este navegador";
+      return;
+    }
+    if (Notification.permission === "denied") {
+      txt.textContent = "Bloqueadas (revisa los permisos del sitio)";
+      return;
+    }
+    const sub = await suscripcionActual().catch(() => null);
+    txt.textContent = sub ? "Activadas en este dispositivo" : "Desactivadas";
+  }
+
+  $("#btn-push-toggle").addEventListener("click", async () => {
+    if (!pushSoportado()) {
+      mostrarToast("Este navegador no soporta notificaciones push.");
+      return;
+    }
+    try {
+      const sub = await suscripcionActual();
+      if (sub) {
+        await apiFetch("/push/desuscribir", { method: "POST", body: JSON.stringify({ endpoint: sub.endpoint }) });
+        await sub.unsubscribe();
+        mostrarToast("Notificaciones desactivadas.");
+      } else {
+        const permiso = await Notification.requestPermission();
+        if (permiso !== "granted") {
+          mostrarToast("No se dieron permisos de notificacion.");
+          return;
+        }
+        const { publicKey } = await apiFetch("/push/public-key");
+        const reg = await navigator.serviceWorker.ready;
+        const nuevaSub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(publicKey),
+        });
+        await apiFetch("/push/suscribir", { method: "POST", body: JSON.stringify({ suscripcion: nuevaSub.toJSON() }) });
+        mostrarToast("Notificaciones activadas en este dispositivo.");
+      }
+    } catch (e) {
+      mostrarToast(e.message || "No se pudo cambiar el estado de las notificaciones.");
+    }
+    actualizarEstadoPush();
+  });
+
+  $("#btn-verificar-push").addEventListener("click", async () => {
+    try {
+      const data = await apiFetch("/push/verificar", { method: "POST" });
+      mostrarToast(`Listo: ${data.avisos_enviados} aviso(s) enviados.`);
+    } catch (e) {
+      mostrarToast(e.message);
+    }
+  });
+
+  // ---------- Guia de instalacion ----------
+  $("#btn-como-instalar").addEventListener("click", () => { $("#modal-instalar").hidden = false; });
+  document.querySelectorAll('[data-plataforma]').forEach((chip) => {
+    chip.addEventListener("click", () => {
+      document.querySelectorAll('[data-plataforma]').forEach((c) => c.classList.remove("on"));
+      chip.classList.add("on");
+      $("#guia-android").hidden = chip.dataset.plataforma !== "android";
+      $("#guia-ios").hidden = chip.dataset.plataforma !== "ios";
+    });
   });
 
   // ---------- Carga (splash) ----------

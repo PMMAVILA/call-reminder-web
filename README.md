@@ -69,10 +69,55 @@ Configurar en el proyecto de Vercel (Settings -> Environment Variables):
 - `AGENTS_SPREADSHEET_ID` (opcional): solo si se quiere apuntar a otro
   libro distinto al de escritorio. Por defecto usa el mismo ID que
   `mdy_call_reminder.py`.
+- `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`: el par de claves que firma las
+  notificaciones push (protocolo VAPID/RFC 8292). Generarlas una sola vez
+  con:
+  ```bash
+  pip install cryptography
+  python3 scripts/generar_claves_vapid.py
+  ```
+  y pegar los dos valores que imprime. Son propias de este proyecto, no
+  hace falta rotarlas salvo que se filtren.
+- `VAPID_SUBJECT` (opcional): un `mailto:tu-correo@dominio.com` o URL de
+  contacto que exige el estandar VAPID para que los navegadores puedan
+  identificar quien manda el push. Por defecto usa un valor generico.
+- `CRON_SECRET`: una cadena aleatoria (`openssl rand -hex 32`) para que
+  solo el Cron de Vercel (o quien la conozca) pueda disparar
+  `/api/push/verificar`. Vercel manda automaticamente
+  `Authorization: Bearer <CRON_SECRET>` en sus llamados de Cron si esta
+  variable esta configurada - es su convencion, no algo que haya que
+  armar a mano.
 
 El service account ya tiene que tener acceso de Editor al libro de
 Google Sheets de agentes (si la app de escritorio ya funciona, ya lo
 tiene).
+
+## Notificaciones push
+
+Cualquier Supervisor/Ejecutivo/Master puede activarlas desde **Mas ->
+Notificaciones push** (pide permiso del navegador y suscribe ese
+dispositivo). Avisan de dos eventos, cruzando los mismos datos que ya
+muestra la app:
+
+- Un pendiente pasa a "Vencido".
+- Un agente lleva mas de 5 minutos en mute.
+
+Cada aviso llega solo a los admins cuyo alcance de campana incluye ese
+agente (la misma regla de `campana_activa_para` que ya usan Pendientes/En
+vivo), y no se repite: una vez avisado, ese pendiente o ese episodio de
+mute queda marcado (hoja `PUSH_NOTIFICADOS`) para no volver a mandarlo.
+
+La deteccion la dispara `/api/push/verificar`, pensada para correr sola
+via el **Cron job** ya declarado en `vercel.json` (cada 10 minutos). Ojo:
+**el plan gratuito (Hobby) de Vercel limita la frecuencia de los Cron
+jobs** (en muchos planes, a una vez por dia) - revisa el limite de tu
+plan actual en la configuracion de Vercel. Si necesitas avisos cada
+pocos minutos y no queres pasar a un plan pago, la alternativa es pegarle
+a esa misma URL desde un servicio externo gratuito (ej.
+[cron-job.org](https://cron-job.org)) cada 5-10 minutos, mandando el
+header `Authorization: Bearer <el mismo CRON_SECRET>`. Un Master tambien
+puede dispararla a mano en cualquier momento desde **Mas -> "Verificar
+vencidos/mutes ahora"**.
 
 ## Deploy en Vercel
 

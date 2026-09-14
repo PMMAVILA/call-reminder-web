@@ -156,6 +156,24 @@
           <div class="txt"><div class="t1">Configuracion remota</div><div class="t2">Empujar semaforo a un agente</div></div>
           <span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 6 7-6 7"/></svg></span>
         </div>
+        <div class="menu-item" id="btn-verificar-push" hidden>
+          <div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11A8 8 0 1 0 18 16.3"/><path d="M20 6v5h-5"/></svg></div>
+          <div class="txt"><div class="t1">Verificar vencidos/mutes ahora</div><div class="t2">Dispara los avisos push pendientes</div></div>
+        </div>
+      </div>
+
+      <div class="menu-list card">
+        <div class="divider-label">Notificaciones</div>
+        <div class="menu-item" id="btn-push-toggle">
+          <div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5a6 6 0 0 1 12 0c0 4 1.2 5.3 1.8 6H4.2c.6-.7 1.8-2 1.8-6Z"/><path d="M10 19a2 2 0 0 0 4 0"/></svg></div>
+          <div class="txt"><div class="t1">Notificaciones push</div><div class="t2" id="push-estado">Consultando...</div></div>
+          <span class="chev" id="push-chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 6 7-6 7"/></svg></span>
+        </div>
+        <div class="menu-item" id="btn-como-instalar">
+          <div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v9"/><path d="m8.5 8.5 3.5 3.5 3.5-3.5"/><path d="M5 16.5v2a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></div>
+          <div class="txt"><div class="t1">Como instalar la app</div><div class="t2">Anclarla a la pantalla de inicio</div></div>
+          <span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 6 7-6 7"/></svg></span>
+        </div>
       </div>
 
       <div class="menu-list card">
@@ -277,6 +295,36 @@
     <div class="modal-botones">
       <button id="btn-cancelar-cr" class="btn-secundario">Cancelar</button>
       <button id="btn-enviar-cr" class="btn-primario">Enviar</button>
+    </div>
+  </div>
+</div>
+
+<div id="modal-instalar" class="modal" hidden>
+  <div class="modal-caja modal-alta">
+    <div class="modal-caja-header">
+      <h2>Como instalar la app</h2>
+      <button class="btn-icono" data-cerrar-modal="modal-instalar">✕</button>
+    </div>
+    <div class="chiprow">
+      <span class="plat-chip on" data-plataforma="android">Android (Chrome)</span>
+      <span class="plat-chip" data-plataforma="ios">iPhone (Safari)</span>
+    </div>
+    <div id="guia-android" class="guia-instalar">
+      <ol>
+        <li>Abri esta pagina en <strong>Chrome</strong>.</li>
+        <li>Toca el menu de tres puntos (⋮), arriba a la derecha.</li>
+        <li>Elegi <strong>"Instalar app"</strong> o <strong>"Agregar a la pantalla de inicio"</strong>.</li>
+        <li>Confirma con <strong>"Instalar"</strong>. Va a quedar un icono como cualquier otra app.</li>
+      </ol>
+    </div>
+    <div id="guia-ios" class="guia-instalar" hidden>
+      <ol>
+        <li>Abri esta pagina en <strong>Safari</strong> (tiene que ser Safari, no Chrome).</li>
+        <li>Toca el icono de <strong>Compartir</strong> (el cuadrado con la flecha hacia arriba), abajo en el medio.</li>
+        <li>Deslizá y elegi <strong>"Agregar a pantalla de inicio"</strong>.</li>
+        <li>Confirma con <strong>"Agregar"</strong>. Va a quedar un icono como cualquier otra app.</li>
+      </ol>
+      <p class="modal-detalle">En iPhone, las notificaciones push solo funcionan si abrís la app <strong>desde ese icono</strong> (no desde el navegador) — es una limitacion de Apple, no de esta app.</p>
     </div>
   </div>
 </div>
