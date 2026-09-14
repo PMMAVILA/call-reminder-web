@@ -14,6 +14,12 @@
 
 * { box-sizing: border-box; }
 
+/* Blindaje general: cualquier elemento marcado hidden se oculta siempre,
+   sin importar que otra regla mas especifica (un #id, ej. #pantalla-login)
+   le declare su propio "display". Sin esto, un elemento oculto via
+   `el.hidden = true` desde app.js podia quedar visible igual. */
+[hidden] { display: none !important; }
+
 html, body {
   margin: 0;
   padding: 0;
