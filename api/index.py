@@ -482,9 +482,6 @@ def push_desuscribir():
     return jsonify({"ok": True})
 
 
-UMBRAL_MUTE_AVISO_MIN = 5  # avisar cuando un mute lleva mas de esto
-
-
 def _autorizar_verificacion():
     """La verificacion periodica la dispara: (a) el Cron de Vercel, que
     manda Authorization: Bearer <CRON_SECRET> si esa env var esta
@@ -543,13 +540,15 @@ def push_verificar():
         agentes = sh.listar_agentes(ws_agentes)
         campana_de_usuario = {a.get("Usuario", ""): a.get("Campana", "") for a in agentes}
         pendientes = sh.listar_recordatorios_todos(sh.hoja_agenda())
-        estado = sh.listar_estado_en_vivo(sh.hoja_estado_en_vivo())
         subs_ws = sh.hoja_push_subs()
         subs_todas = sh.listar_suscripciones(subs_ws)
         notif_ws = sh.hoja_push_notificados()
     except Exception as e:
         return _error(f"No se pudo leer los datos para verificar: {e}", 502)
 
+    # Solo pendientes vencidos: no mute ni tiempo de espera en llamada -
+    # ese ultimo dato ni siquiera llega a Sheets, es puramente local al
+    # escritorio del agente mientras esta en la llamada.
     avisos_enviados = 0
 
     for p in pendientes:
@@ -564,28 +563,6 @@ def push_verificar():
         payload = {
             "title": "Pendiente vencido",
             "body": f"{p.get('Titulo') or p.get('Tipo de seguimiento') or 'Pendiente'} · {p.get('Nombre del agente', '')}",
-            "url": "/",
-        }
-        avisos_enviados += _enviar_a_usuarios(destinatarios, subs_todas, payload, pub, priv, subject, subs_ws)
-        sh.marcar_notificado(notif_ws, clave)
-
-    for e in estado:
-        if str(e.get("En mute", "")).strip().lower() != "si" or not sh.conectado_ahora(e):
-            continue
-        try:
-            inicio = datetime.strptime(str(e.get("Ultima actualizacion", ""))[:19], "%Y-%m-%d %H:%M:%S")
-        except Exception:
-            continue
-        minutos = (datetime.now() - inicio).total_seconds() / 60.0
-        if minutos < UMBRAL_MUTE_AVISO_MIN:
-            continue
-        clave = f"mute:{e.get('Usuario', '')}:{e.get('Ultima actualizacion', '')}"
-        if sh.ya_notificado(notif_ws, clave):
-            continue
-        destinatarios = sh.usuarios_admin_con_alcance(ws_agentes, e.get("Campana", ""))
-        payload = {
-            "title": "Agente en mute",
-            "body": f"{e.get('Nombre del agente', '')} lleva {int(minutos)} min en mute.",
             "url": "/",
         }
         avisos_enviados += _enviar_a_usuarios(destinatarios, subs_todas, payload, pub, priv, subject, subs_ws)

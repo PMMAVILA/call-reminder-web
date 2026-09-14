@@ -102,16 +102,17 @@ tiene).
 
 Cualquier Supervisor/Ejecutivo/Master puede activarlas desde **Mas ->
 Notificaciones push** (pide permiso del navegador y suscribe ese
-dispositivo). Avisan de dos eventos, cruzando los mismos datos que ya
-muestra la app:
-
-- Un pendiente pasa a "Vencido".
-- Un agente lleva mas de 5 minutos en mute.
+dispositivo). Avisan de un solo evento, a proposito: un pendiente de la
+agenda pasa a **"Vencido"**. No avisan de mute ni de tiempo de espera en
+llamada - lo primero es un estado en vivo del agente, no un caso
+pendiente, y lo segundo ni siquiera llega a Sheets (es un timer local a
+la llamada, solo visible en el escritorio del agente mientras dura esa
+llamada).
 
 Cada aviso llega solo a los admins cuyo alcance de campana incluye ese
 agente (la misma regla de `campana_activa_para` que ya usan Pendientes/En
-vivo), y no se repite: una vez avisado, ese pendiente o ese episodio de
-mute queda marcado (hoja `PUSH_NOTIFICADOS`) para no volver a mandarlo.
+vivo), y no se repite: una vez avisado, ese pendiente queda marcado
+(hoja `PUSH_NOTIFICADOS`) para no volver a mandarlo.
 
 La deteccion la dispara `/api/push/verificar`, pensada para correr sola
 via el **Cron job** ya declarado en `vercel.json` (cada 10 minutos). Ojo:
@@ -123,7 +124,7 @@ a esa misma URL desde un servicio externo gratuito (ej.
 [cron-job.org](https://cron-job.org)) cada 5-10 minutos, mandando el
 header `Authorization: Bearer <el mismo CRON_SECRET>`. Un Master tambien
 puede dispararla a mano en cualquier momento desde **Mas -> "Verificar
-vencidos/mutes ahora"**.
+vencidos ahora"**.
 
 ## Deploy en Vercel
 
