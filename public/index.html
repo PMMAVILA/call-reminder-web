@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MDY Panel Movil</title>
+<meta name="theme-color" content="#0f172a">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="MDY Panel">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+
+<div id="pantalla-login" class="pantalla">
+  <div class="login-card">
+    <img src="/icons/icon-192.png" alt="" class="login-logo">
+    <h1>MDY Panel Movil</h1>
+    <p class="login-sub">Pendientes, agentes en vivo y reasignacion</p>
+    <form id="form-login">
+      <label>Usuario</label>
+      <input type="text" id="in-usuario" autocomplete="username" required>
+      <label>Contrasena</label>
+      <input type="password" id="in-password" autocomplete="current-password" required>
+      <button type="submit" id="btn-login">Ingresar</button>
+      <p id="login-error" class="error" hidden></p>
+    </form>
+  </div>
+</div>
+
+<div id="pantalla-panel" class="pantalla" hidden>
+  <header class="topbar">
+    <div>
+      <strong id="topbar-nombre">-</strong>
+      <span id="topbar-rol" class="chip">-</span>
+    </div>
+    <button id="btn-salir" class="btn-icono" title="Cerrar sesion">Salir</button>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab activa" data-tab="pendientes">Pendientes</button>
+    <button class="tab" data-tab="agentes">Agentes en vivo</button>
+  </nav>
+
+  <main>
+    <section id="tab-pendientes" class="tab-panel activa">
+      <div class="barra-refrescar">
+        <span id="pend-resumen" class="resumen"></span>
+        <button id="btn-refrescar-pend" class="btn-refrescar">Actualizar</button>
+      </div>
+      <div id="lista-pendientes" class="lista"></div>
+    </section>
+
+    <section id="tab-agentes" class="tab-panel">
+      <div class="barra-refrescar">
+        <span id="agentes-resumen" class="resumen"></span>
+        <button id="btn-refrescar-agentes" class="btn-refrescar">Actualizar</button>
+      </div>
+      <div id="lista-agentes" class="lista"></div>
+    </section>
+  </main>
+</div>
+
+<div id="modal-reasignar" class="modal" hidden>
+  <div class="modal-caja">
+    <h2>Reasignar pendiente</h2>
+    <p id="reasignar-detalle" class="modal-detalle"></p>
+    <label>Nuevo agente</label>
+    <select id="sel-nuevo-agente"></select>
+    <p id="reasignar-error" class="error" hidden></p>
+    <div class="modal-botones">
+      <button id="btn-cancelar-reasignar" class="btn-secundario">Cancelar</button>
+      <button id="btn-confirmar-reasignar" class="btn-primario">Reasignar</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="/app.js"></script>
+</body>
+</html>
