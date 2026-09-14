@@ -201,18 +201,78 @@
         ${detalle ? `<div class="card-detalle">${detalle}</div>` : ""}
         ${prioridad}
         <div class="card-acciones">
+          <button class="btn-reasignar" data-accion="detalle" data-fila="${p.fila}">${icono("ojo", 13)} Ver detalle</button>
           <button class="btn-reasignar" data-accion="reasignar" data-fila="${p.fila}">Reasignar</button>
           <button class="btn-reasignar" data-accion="seguimiento" data-fila="${p.fila}">Seguimiento</button>
         </div>
       </div>`;
   }
 
+  function icono(nombre, size) {
+    const paths = {
+      ojo: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/>',
+    };
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px">${paths[nombre]}</svg>`;
+  }
+
+  function campoDetalle(etiqueta, valor) {
+    if (valor === undefined || valor === null || String(valor).trim() === "") return "";
+    return `<div class="detalle-campo"><span class="detalle-etiqueta">${escapeHtml(etiqueta)}</span><span class="detalle-valor">${escapeHtml(valor)}</span></div>`;
+  }
+
+  function abrirDetallePendiente(fila) {
+    const p = pendientesCache.find((x) => String(x.fila) === String(fila));
+    if (!p) return;
+    const cont = $("#detalle-pendiente-cuerpo");
+    cont.innerHTML = `
+      <div class="card color-${p.semaforo_color}" style="margin-bottom:14px">
+        <div class="card-fila-top">
+          <div class="card-titulo">${escapeHtml(p.titulo || p.tipo || "Pendiente")}</div>
+          <span class="card-badge color-${p.semaforo_color}">${escapeHtml(p.semaforo_etiqueta)}</span>
+        </div>
+      </div>
+      ${campoDetalle("Agente", p.nombre_agente)}
+      ${campoDetalle("Usuario", p.usuario)}
+      ${campoDetalle("Tipo de seguimiento", p.tipo)}
+      ${campoDetalle("Fecha del evento", p.fecha_evento)}
+      ${campoDetalle("Fecha de creacion", p.fecha_creacion)}
+      ${campoDetalle("Anticipacion (min)", p.anticipacion_min)}
+      ${campoDetalle("Status", p.status)}
+      ${campoDetalle("Notificado", p.notificado)}
+      ${campoDetalle("Customer ID", p.customer_id)}
+      ${campoDetalle("Nro de SOT", p.sot)}
+      ${campoDetalle("Asunto", p.asunto)}
+      ${campoDetalle("Motivo", p.motivo)}
+      ${campoDetalle("Detalle", p.detalle)}
+      ${campoDetalle("Notas del evento", p.notas)}
+      ${campoDetalle("Enlace evidencia", p.enlace_evidencia)}
+      ${campoDetalle("Prioridad", p.prioridad)}
+      ${campoDetalle("Asignado por", p.asignado_por)}
+      ${p.tiene_contacto ? campoDetalle("Contacto", "Hay un telefono cargado (cifrado - solo visible desde la app de escritorio)") : ""}
+      <div class="card-acciones" style="margin-top:14px">
+        <button class="btn-reasignar" data-accion="reasignar" data-fila="${p.fila}">Reasignar</button>
+        <button class="btn-reasignar" data-accion="seguimiento" data-fila="${p.fila}">Seguimiento</button>
+      </div>
+    `;
+    conectarAccionesCards(cont);
+    $("#modal-detalle-pendiente").hidden = false;
+  }
+
   function conectarAccionesCards(cont) {
+    cont.querySelectorAll('[data-accion="detalle"]').forEach((btn) => {
+      btn.addEventListener("click", () => abrirDetallePendiente(btn.dataset.fila));
+    });
     cont.querySelectorAll('[data-accion="reasignar"]').forEach((btn) => {
-      btn.addEventListener("click", () => abrirReasignar(btn.dataset.fila));
+      btn.addEventListener("click", () => {
+        $("#modal-detalle-pendiente").hidden = true;
+        abrirReasignar(btn.dataset.fila);
+      });
     });
     cont.querySelectorAll('[data-accion="seguimiento"]').forEach((btn) => {
-      btn.addEventListener("click", () => abrirSeguimiento(btn.dataset.fila));
+      btn.addEventListener("click", () => {
+        $("#modal-detalle-pendiente").hidden = true;
+        abrirSeguimiento(btn.dataset.fila);
+      });
     });
   }
 
@@ -553,24 +613,73 @@
     await cargarGestionAgentes();
   });
 
+  let gestionAgentesCache = [];
+
   async function cargarGestionAgentes() {
     const cont = $("#lista-gestion-agentes");
     cont.innerHTML = '<div class="vacio">Cargando...</div>';
     try {
       const data = await apiFetch("/gestion/agentes");
+      gestionAgentesCache = data.agentes;
       cont.innerHTML = data.agentes.length ? data.agentes.map((a) => `
         <div class="item-gestion">
           <div>
             <div class="nombre">${escapeHtml(a.nombre)}</div>
             <div class="meta">${escapeHtml(a.usuario)} · ${escapeHtml(a.campana)}</div>
           </div>
-          <span class="card-badge color-verde">${escapeHtml(a.rol)}</span>
+          <div style="display:flex;align-items:center;gap:8px">
+            <span class="card-badge color-verde">${escapeHtml(a.rol)}</span>
+            <button class="btn-reasignar" data-editar-agente="${escapeHtml(a.usuario)}">Editar</button>
+          </div>
         </div>`).join("") : '<div class="vacio">Sin agentes todavia.</div>';
+      cont.querySelectorAll("[data-editar-agente]").forEach((btn) => {
+        btn.addEventListener("click", () => abrirEditarAgente(btn.dataset.editarAgente));
+      });
     } catch (e) {
       cont.innerHTML = "";
       mostrarToast(e.message);
     }
   }
+
+  function abrirEditarAgente(usuario) {
+    const a = gestionAgentesCache.find((x) => x.usuario === usuario);
+    if (!a) return;
+    $("#ea-usuario").textContent = `Usuario: ${a.usuario} (no se puede cambiar)`;
+    $("#ea-nombre").value = a.nombre;
+    $("#ea-rol").value = a.rol;
+    const sel = $("#ea-campana");
+    sel.innerHTML = campanasCache.map((c) =>
+      `<option value="${escapeHtml(c)}" ${c === a.campana ? "selected" : ""}>${escapeHtml(c)}</option>`
+    ).join("") || `<option value="${escapeHtml(a.campana)}">${escapeHtml(a.campana)}</option>`;
+    $("#ea-error").hidden = true;
+    $("#modal-editar-agente").dataset.usuario = usuario;
+    $("#modal-editar-agente").hidden = false;
+  }
+
+  $("#btn-cancelar-editar-agente").addEventListener("click", () => { $("#modal-editar-agente").hidden = true; });
+
+  $("#btn-guardar-editar-agente").addEventListener("click", async () => {
+    const usuario = $("#modal-editar-agente").dataset.usuario;
+    const err = $("#ea-error");
+    err.hidden = true;
+    try {
+      await apiFetch("/gestion/agentes/" + encodeURIComponent(usuario), {
+        method: "PATCH",
+        body: JSON.stringify({
+          nombre: $("#ea-nombre").value.trim(),
+          campana: $("#ea-campana").value,
+          rol: $("#ea-rol").value,
+        }),
+      });
+      $("#modal-editar-agente").hidden = true;
+      mostrarToast("Agente actualizado.");
+      await cargarGestionAgentes();
+      cargarAgentes(true);
+    } catch (e) {
+      err.textContent = e.message;
+      err.hidden = false;
+    }
+  });
 
   $("#btn-mostrar-form-agente").addEventListener("click", async () => {
     const form = $("#form-nuevo-agente");
@@ -649,11 +758,31 @@
   });
 
   // ---- Config remota ----
+  // Campos numericos y de texto de config remota: se envian solo los que
+  // el admin complete (vacio = "no cambiar"), igual que hace escritorio
+  // con un diccionario parcial (ver enviar_config_remota).
+  const CR_CAMPOS_NUMERICOS = [
+    "semaforo_verde_min", "semaforo_amarillo_min",
+    "primera_alerta_seg", "tiempo_critico_seg", "loop_alerta_critica_seg", "tiempo_espera_inicio_conteo",
+    "mute_primera_alerta_seg", "mute_tiempo_critico_seg", "mute_loop_alerta_critica_seg",
+    "umbral_silencio", "umbral_silencio_cliente",
+  ];
+  const CR_CAMPOS_BOOLEANOS = [
+    "usar_deteccion_audifono", "popup_activado", "sonido_activado", "vibracion_activada", "autoarranque",
+  ];
+  const CR_CAMPOS_TEXTO = ["proceso_monitoreado", "url_permitida"];
+
+  function limpiarFormularioConfigRemota() {
+    [...CR_CAMPOS_NUMERICOS, ...CR_CAMPOS_TEXTO].forEach((campo) => { $("#cr-" + campo).value = ""; });
+    CR_CAMPOS_BOOLEANOS.forEach((campo) => { $("#cr-" + campo).value = ""; });
+  }
+
   $("#btn-config-remota").addEventListener("click", () => {
     const sel = $("#cr-agente");
     sel.innerHTML = agentesCache.map((a) =>
       `<option value="${escapeHtml(a.usuario)}">${escapeHtml(a.nombre)} (${escapeHtml(a.campana)})</option>`
     ).join("") || '<option value="">(sin agentes)</option>';
+    limpiarFormularioConfigRemota();
     $("#cr-error").hidden = true;
     $("#modal-config-remota").hidden = false;
   });
@@ -664,16 +793,28 @@
     const err = $("#cr-error");
     err.hidden = true;
     if (!usuario) return;
+    const config = {};
+    CR_CAMPOS_NUMERICOS.forEach((campo) => {
+      const val = $("#cr-" + campo).value;
+      if (val !== "") config[campo] = Number(val);
+    });
+    CR_CAMPOS_BOOLEANOS.forEach((campo) => {
+      const val = $("#cr-" + campo).value;
+      if (val !== "") config[campo] = val === "true";
+    });
+    CR_CAMPOS_TEXTO.forEach((campo) => {
+      const val = $("#cr-" + campo).value.trim();
+      if (val !== "") config[campo] = val;
+    });
+    if (!Object.keys(config).length) {
+      err.textContent = "Completa al menos un campo para enviar.";
+      err.hidden = false;
+      return;
+    }
     try {
       await apiFetch("/gestion/config-remota", {
         method: "POST",
-        body: JSON.stringify({
-          usuario,
-          config: {
-            semaforo_verde_min: Number($("#cr-verde").value) || 0,
-            semaforo_amarillo_min: Number($("#cr-amarillo").value) || 0,
-          },
-        }),
+        body: JSON.stringify({ usuario, config }),
       });
       $("#modal-config-remota").hidden = true;
       mostrarToast("Configuracion enviada.");

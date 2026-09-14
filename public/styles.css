@@ -317,6 +317,12 @@ main { padding: 12px 12px 90px; max-width: 640px; margin: 0 auto; }
 .guia-instalar li { margin-bottom: 10px; }
 .guia-instalar li:last-child { margin-bottom: 0; }
 
+/* ---------- Detalle completo de un pendiente ---------- */
+.detalle-campo { display: flex; flex-direction: column; padding: 9px 0; border-bottom: 1px solid var(--border); }
+.detalle-campo:last-of-type { border-bottom: none; }
+.detalle-etiqueta { font-size: .68rem; text-transform: uppercase; letter-spacing: .03em; color: var(--text-muted); font-weight: 700; }
+.detalle-valor { font-size: .86rem; color: var(--text); margin-top: 2px; white-space: pre-line; }
+
 .barra-refrescar {
   display: flex;
   align-items: center;

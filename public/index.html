@@ -282,15 +282,83 @@
 </div>
 
 <div id="modal-config-remota" class="modal" hidden>
-  <div class="modal-caja">
-    <h2>Configuracion remota</h2>
-    <p class="modal-detalle">Se aplica en el proximo sondeo del agente (unos segundos).</p>
+  <div class="modal-caja modal-alta">
+    <div class="modal-caja-header">
+      <h2>Configuracion remota</h2>
+      <button class="btn-icono" data-cerrar-modal="modal-config-remota">✕</button>
+    </div>
+    <p class="modal-detalle">Se aplica en el proximo sondeo del agente (unos segundos). Dejá en blanco (o en "No cambiar") todo lo que no quieras tocar: solo se envía lo que completes.</p>
     <label>Agente</label>
     <select id="cr-agente"></select>
-    <label>Semaforo verde (min. antes del evento)</label>
-    <input id="cr-verde" type="number" min="0" value="30">
-    <label>Semaforo amarillo (min. antes del evento)</label>
-    <input id="cr-amarillo" type="number" min="0" value="0">
+
+    <div class="divider-label" style="margin-top:16px">Semaforo de pendientes</div>
+    <label>Verde: faltan mas de (minutos)</label>
+    <input id="cr-semaforo_verde_min" type="number" min="0" placeholder="No cambiar">
+    <label>Amarillo: faltan mas de (minutos)</label>
+    <input id="cr-semaforo_amarillo_min" type="number" min="0" placeholder="No cambiar">
+
+    <div class="divider-label" style="margin-top:16px">Alertas de espera en llamada</div>
+    <label>Primera alerta (segundos)</label>
+    <input id="cr-primera_alerta_seg" type="number" min="0" placeholder="No cambiar">
+    <label>Tiempo critico (segundos)</label>
+    <input id="cr-tiempo_critico_seg" type="number" min="0" placeholder="No cambiar">
+    <label>Repetir alerta critica cada (segundos)</label>
+    <input id="cr-loop_alerta_critica_seg" type="number" min="0" placeholder="No cambiar">
+    <label>Espera antes de empezar a contar (segundos)</label>
+    <input id="cr-tiempo_espera_inicio_conteo" type="number" min="0" placeholder="No cambiar">
+
+    <div class="divider-label" style="margin-top:16px">Alertas de mute</div>
+    <label>Primera alerta de mute (segundos)</label>
+    <input id="cr-mute_primera_alerta_seg" type="number" min="0" placeholder="No cambiar">
+    <label>Tiempo critico de mute (segundos)</label>
+    <input id="cr-mute_tiempo_critico_seg" type="number" min="0" placeholder="No cambiar">
+    <label>Repetir alerta critica de mute cada (segundos)</label>
+    <input id="cr-mute_loop_alerta_critica_seg" type="number" min="0" placeholder="No cambiar">
+
+    <div class="divider-label" style="margin-top:16px">Deteccion de audio</div>
+    <label>Umbral de silencio del agente (0 a 1)</label>
+    <input id="cr-umbral_silencio" type="number" min="0" max="1" step="0.001" placeholder="No cambiar">
+    <label>Umbral de silencio del cliente (0 a 1)</label>
+    <input id="cr-umbral_silencio_cliente" type="number" min="0" max="1" step="0.001" placeholder="No cambiar">
+    <label>Usar deteccion por auricular</label>
+    <select id="cr-usar_deteccion_audifono">
+      <option value="">No cambiar</option>
+      <option value="true">Activado</option>
+      <option value="false">Desactivado</option>
+    </select>
+
+    <div class="divider-label" style="margin-top:16px">Comportamiento</div>
+    <label>Popup de alerta</label>
+    <select id="cr-popup_activado">
+      <option value="">No cambiar</option>
+      <option value="true">Activado</option>
+      <option value="false">Desactivado</option>
+    </select>
+    <label>Sonido de alerta</label>
+    <select id="cr-sonido_activado">
+      <option value="">No cambiar</option>
+      <option value="true">Activado</option>
+      <option value="false">Desactivado</option>
+    </select>
+    <label>Vibracion de alerta</label>
+    <select id="cr-vibracion_activada">
+      <option value="">No cambiar</option>
+      <option value="true">Activado</option>
+      <option value="false">Desactivado</option>
+    </select>
+    <label>Autoarranque con Windows</label>
+    <select id="cr-autoarranque">
+      <option value="">No cambiar</option>
+      <option value="true">Activado</option>
+      <option value="false">Desactivado</option>
+    </select>
+
+    <div class="divider-label" style="margin-top:16px">Avanzado</div>
+    <label>Proceso monitoreado</label>
+    <input id="cr-proceso_monitoreado" placeholder="No cambiar">
+    <label>URL permitida</label>
+    <input id="cr-url_permitida" placeholder="No cambiar">
+
     <p id="cr-error" class="error" hidden></p>
     <div class="modal-botones">
       <button id="btn-cancelar-cr" class="btn-secundario">Cancelar</button>
@@ -325,6 +393,39 @@
         <li>Confirma con <strong>"Agregar"</strong>. Va a quedar un icono como cualquier otra app.</li>
       </ol>
       <p class="modal-detalle">En iPhone, las notificaciones push solo funcionan si abrís la app <strong>desde ese icono</strong> (no desde el navegador) — es una limitacion de Apple, no de esta app.</p>
+    </div>
+  </div>
+</div>
+
+<div id="modal-detalle-pendiente" class="modal" hidden>
+  <div class="modal-caja modal-alta">
+    <div class="modal-caja-header">
+      <h2>Detalle del pendiente</h2>
+      <button class="btn-icono" data-cerrar-modal="modal-detalle-pendiente">✕</button>
+    </div>
+    <div id="detalle-pendiente-cuerpo"></div>
+  </div>
+</div>
+
+<div id="modal-editar-agente" class="modal" hidden>
+  <div class="modal-caja">
+    <h2>Editar agente</h2>
+    <p class="modal-detalle" id="ea-usuario"></p>
+    <label>Nombre</label>
+    <input id="ea-nombre" required>
+    <label>Campana</label>
+    <select id="ea-campana" required></select>
+    <label>Rol</label>
+    <select id="ea-rol">
+      <option value="Agente">Agente</option>
+      <option value="Supervisor">Supervisor</option>
+      <option value="Ejecutivo">Ejecutivo</option>
+      <option value="Master">Master</option>
+    </select>
+    <p id="ea-error" class="error" hidden></p>
+    <div class="modal-botones">
+      <button id="btn-cancelar-editar-agente" class="btn-secundario">Cancelar</button>
+      <button id="btn-guardar-editar-agente" class="btn-primario">Guardar</button>
     </div>
   </div>
 </div>

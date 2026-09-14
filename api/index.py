@@ -136,6 +136,15 @@ def pendientes():
             "asignado_por": r.get("Asignado por", ""),
             "semaforo_color": color,
             "semaforo_etiqueta": etiqueta,
+            "notas": r.get("Notas del evento", ""),
+            "anticipacion_min": r.get("Anticipacion (minutos)", ""),
+            "fecha_creacion": r.get("Fecha de creacion", ""),
+            "notificado": r.get("Notificado", ""),
+            "enlace_evidencia": r.get("Enlace evidencia", ""),
+            # El telefono ("Contacto") se guarda cifrado con una clave que
+            # solo tiene la PC de escritorio (crypto.key) - desde la web no
+            # se puede descifrar, asi que solo se informa si hay uno cargado.
+            "tiene_contacto": bool(str(r.get("Contacto", "")).strip()),
         })
     return jsonify({"ok": True, "pendientes": salida})
 

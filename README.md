@@ -18,8 +18,10 @@ es un frontend distinto sobre los mismos datos.
   prioritarios, todo filtrado segun el rol (Master: todo; Ejecutivo/
   Supervisor: su campana o las que tenga asignadas).
 - **Pendientes**: la lista con semaforo verde/amarillo/rojo de escritorio,
-  con chips de filtro (Vencidos / Por vencer / Priorizados) y accion
-  directa de reasignar.
+  con chips de filtro (Vencidos / Por vencer / Priorizados), "Ver detalle"
+  (todos los campos de esa fila de la agenda en una ventana emergente,
+  incluida fecha de creacion, anticipacion, notas y si tiene un contacto
+  cargado) y accion directa de reasignar.
 - **Seguimiento**: al tocar "Seguimiento" en un pendiente se abre su hilo
   de comentarios (misma hoja `AGENDA_SEGUIMIENTO` que usa escritorio) para
   dejar o leer notas de avance sin salir del pendiente.
@@ -27,10 +29,14 @@ es un frontend distinto sobre los mismos datos.
   agrupados arriba (lo unico realmente accionable).
 - **Analiticas**: pendientes por estado ahora, ranking de agentes con mas
   vencidos y cumplimiento por campana.
-- **Mas**: para Ejecutivo/Master, alta de agentes (usuario/rol/campana) y
-  alta de campanas nuevas; para cualquier rol admin, empujar configuracion
-  remota (umbrales de semaforo) a un agente conectado, igual que hace
-  escritorio via la hoja `CONFIG_REMOTA`.
+- **Mas**: para Ejecutivo/Master, alta **y edicion** de agentes (nombre,
+  rol, campana) y alta de campanas nuevas; para cualquier rol admin,
+  **configuracion remota completa** (no solo el semaforo: alertas de
+  espera y de mute, deteccion de audio, popup/sonido/vibracion,
+  autoarranque, proceso monitoreado y URL permitida - los mismos campos
+  de `DEFAULT_CONFIG` en escritorio, enviados solo los que se completen)
+  a un agente conectado, igual que hace escritorio via la hoja
+  `CONFIG_REMOTA`.
 - Instalable como app ("Agregar a pantalla de inicio") en Android e iOS,
   funciona a pantalla completa como una app nativa, con la pantalla de
   carga y las animaciones (latido de "en vivo", vencido, toasts) portadas
