@@ -9,6 +9,6 @@
     { "src": "/(.*)", "dest": "/public/$1" }
   ],
   "crons": [
-    { "path": "/api/push/verificar", "schedule": "*/10 * * * *" }
+    { "path": "/api/push/verificar", "schedule": "0 13 * * *" }
   ]
 }

@@ -114,17 +114,19 @@ agente (la misma regla de `campana_activa_para` que ya usan Pendientes/En
 vivo), y no se repite: una vez avisado, ese pendiente queda marcado
 (hoja `PUSH_NOTIFICADOS`) para no volver a mandarlo.
 
-La deteccion la dispara `/api/push/verificar`, pensada para correr sola
-via el **Cron job** ya declarado en `vercel.json` (cada 10 minutos). Ojo:
-**el plan gratuito (Hobby) de Vercel limita la frecuencia de los Cron
-jobs** (en muchos planes, a una vez por dia) - revisa el limite de tu
-plan actual en la configuracion de Vercel. Si necesitas avisos cada
-pocos minutos y no queres pasar a un plan pago, la alternativa es pegarle
-a esa misma URL desde un servicio externo gratuito (ej.
-[cron-job.org](https://cron-job.org)) cada 5-10 minutos, mandando el
-header `Authorization: Bearer <el mismo CRON_SECRET>`. Un Master tambien
-puede dispararla a mano en cualquier momento desde **Mas -> "Verificar
-vencidos ahora"**.
+La deteccion la dispara `/api/push/verificar`, pensada para correr sola.
+En `vercel.json` esta declarada como Cron **una vez por dia** (`0 13 * * *`,
+13:00 UTC) a proposito: el plan gratuito (Hobby) de Vercel **rechaza el
+deploy entero** si el Cron es mas frecuente que eso - no lo "downgradea"
+solo, directamente no publica nada nuevo, así que un cron mas seguido
+rompe silenciosamente TODA la app, no solo el push.
+
+Para avisos cada pocos minutos sin pasar a Vercel Pro (que si permite
+Cron mas frecuente), la alternativa es pegarle a esa misma URL desde un
+servicio externo gratuito (ej. [cron-job.org](https://cron-job.org)) cada
+5-10 minutos, mandando el header `Authorization: Bearer <el mismo
+CRON_SECRET>`. Un Master tambien puede dispararla a mano en cualquier
+momento desde **Mas -> "Verificar vencidos ahora"**.
 
 ## Deploy en Vercel
 
