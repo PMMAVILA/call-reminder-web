@@ -68,33 +68,80 @@ def _gc():
     return _CLIENT_CACHE["gc"]
 
 
+# Cache de handles (el objeto Spreadsheet/Worksheet de gspread, NO los
+# datos) por el tiempo de vida de la instancia serverless. abrir_by_key()
+# y worksheet(nombre) son cada uno una llamada a la API de Sheets; sin
+# este cache, cada hoja_agentes()/hoja_agenda()/etc. volvia a pagar esas
+# llamadas aunque el proceso ya las hubiera hecho segundos antes (varias
+# veces por request cuando el frontend pide /agentes + /estado +
+# /campanas casi al mismo tiempo) - eso fue lo que agoto la cuota
+# gratuita de Sheets (429 Quota exceeded) en el uso real.
+_HANDLE_CACHE = {"libro": None, "hojas": {}}
+
+
 def _libro():
-    return _gc().open_by_key(AGENTS_SPREADSHEET_ID)
+    if _HANDLE_CACHE["libro"] is None:
+        _HANDLE_CACHE["libro"] = _gc().open_by_key(AGENTS_SPREADSHEET_ID)
+    return _HANDLE_CACHE["libro"]
+
+
+def _hoja_por_nombre(nombre, indice=None):
+    if nombre not in _HANDLE_CACHE["hojas"]:
+        libro = _libro()
+        _HANDLE_CACHE["hojas"][nombre] = libro.get_worksheet(indice) if indice is not None else libro.worksheet(nombre)
+    return _HANDLE_CACHE["hojas"][nombre]
 
 
 def hoja_agentes():
-    return _libro().get_worksheet(0)
+    return _hoja_por_nombre("__principal__", indice=0)
 
 
 def hoja_agenda():
-    return _libro().worksheet("AGENDA")
+    return _hoja_por_nombre("AGENDA")
 
 
 def hoja_estado_en_vivo():
-    return _libro().worksheet("ESTADO_EN_VIVO")
+    return _hoja_por_nombre("ESTADO_EN_VIVO")
 
 
 def _worksheet_o_crear(nombre, headers):
     """Como las conectar_hoja_* de escritorio: si la pestana todavia no
     existe (nunca se uso esa funcion desde ningun lado) la crea con su
     encabezado, en vez de fallar."""
+    if nombre in _HANDLE_CACHE["hojas"]:
+        return _HANDLE_CACHE["hojas"][nombre]
     libro = _libro()
     try:
-        return libro.worksheet(nombre)
+        ws = libro.worksheet(nombre)
     except gspread.exceptions.WorksheetNotFound:
         ws = libro.add_worksheet(title=nombre, rows=1000, cols=len(headers) + 2)
         ws.update("A1", [headers])
-        return ws
+    _HANDLE_CACHE["hojas"][nombre] = ws
+    return ws
+
+
+# Cache de DATOS (get_all_records/col_values) con vencimiento corto: el
+# frontend pollea cada 20s y a veces pide varios endpoints casi al mismo
+# tiempo (Promise.all de /agentes + /estado + /campanas); sin esto cada
+# uno vuelve a leer la hoja entera aunque otro request la haya leido
+# hace 2 segundos. TTL corto a proposito (no es una cache "de verdad",
+# es solo para absorber rafagas) para no mostrar datos viejos.
+_DATOS_CACHE = {}
+_DATOS_TTL_SEG = 12
+
+
+def _leer_con_cache(clave, fn):
+    entrada = _DATOS_CACHE.get(clave)
+    ahora = time.time()
+    if entrada and (ahora - entrada[0]) < _DATOS_TTL_SEG:
+        return entrada[1]
+    valor = fn()
+    _DATOS_CACHE[clave] = (ahora, valor)
+    return valor
+
+
+def _invalidar_cache(clave):
+    _DATOS_CACHE.pop(clave, None)
 
 
 SEGUIMIENTO_HEADERS = ["Fila agenda", "Usuario", "Nombre del agente", "Fecha y hora", "Comentario"]
@@ -170,10 +217,14 @@ def campana_activa_para(sesion):
     return None
 
 
+def _registros_cacheados(worksheet, clave):
+    return _leer_con_cache(clave, worksheet.get_all_records)
+
+
 def listar_agentes(worksheet, campana=None):
     if worksheet is None:
         return []
-    registros = worksheet.get_all_records()
+    registros = _registros_cacheados(worksheet, "agentes")
     permitidas = _filtro_campanas_normalizado(campana)
     if not permitidas:
         return registros
@@ -189,7 +240,7 @@ def usuarios_permitidos_para(sesion):
 
 
 def buscar_agente(worksheet, usuario):
-    registros = worksheet.get_all_records()
+    registros = _registros_cacheados(worksheet, "agentes")
     usuario_norm = usuario.strip().lower()
     for i, registro in enumerate(registros):
         if str(registro.get("Usuario", "")).strip().lower() == usuario_norm:
@@ -200,7 +251,7 @@ def buscar_agente(worksheet, usuario):
 def listar_recordatorios_todos(worksheet, fecha=None, status=None, usuarios_permitidos=None):
     if worksheet is None:
         return []
-    registros = worksheet.get_all_records()
+    registros = _registros_cacheados(worksheet, "agenda")
     status_norm = (status or "").strip().lower()
     permitidos_norm = ({u.strip().lower() for u in usuarios_permitidos}
                        if usuarios_permitidos is not None else None)
@@ -229,13 +280,14 @@ def reasignar_recordatorio(worksheet, fila, nuevo_usuario, nuevo_nombre_agente):
     worksheet.update_cell(fila, AGENDA_HEADERS.index("Nombre del agente") + 1, nuevo_nombre_agente.strip())
     worksheet.update_cell(fila, AGENDA_HEADERS.index("Notificado") + 1, "No")
     worksheet.update_cell(fila, AGENDA_HEADERS.index("Status") + 1, "Pendiente")
+    _invalidar_cache("agenda")
     return True
 
 
 def listar_estado_en_vivo(worksheet, campana=None):
     if worksheet is None:
         return []
-    registros = worksheet.get_all_records()
+    registros = _registros_cacheados(worksheet, "estado_en_vivo")
     permitidas = _filtro_campanas_normalizado(campana)
     if permitidas:
         registros = [r for r in registros if str(r.get("Campana", "")).strip().lower() in permitidas]
@@ -298,8 +350,8 @@ def agregar_seguimiento(worksheet, fila_agenda, usuario, nombre_agente, comentar
 def listar_campanas(worksheet):
     if worksheet is None:
         return []
-    valores = worksheet.col_values(1)[1:]
-    nombres = {v.strip() for v in valores if v and v.strip()}
+    valores = _leer_con_cache("campanas", lambda: worksheet.col_values(1))
+    nombres = {v.strip() for v in valores[1:] if v and v.strip()}
     return sorted(nombres, key=str.lower)
 
 
@@ -311,6 +363,7 @@ def crear_campana(worksheet, nombre):
     if nombre.lower() in existentes:
         return False
     worksheet.append_row([nombre])
+    _invalidar_cache("campanas")
     return True
 
 
@@ -326,6 +379,7 @@ def crear_agente(worksheet, usuario, nombre, campana, password_plano, rol=ROL_AG
         hash_password(password_plano), fecha_alta, "Si", rol or ROL_AGENTE,
         ", ".join(c.strip() for c in (campanas_asignadas or []) if c.strip()),
     ])
+    _invalidar_cache("agentes")
     return True
 
 
@@ -341,6 +395,7 @@ def actualizar_agente(worksheet, fila, nombre=None, campana=None, rol=None, camp
     if campanas_asignadas is not None:
         texto = ", ".join(c.strip() for c in campanas_asignadas if c.strip())
         worksheet.update_cell(fila, AGENTS_HEADERS.index("Campanas asignadas") + 1, texto)
+    _invalidar_cache("agentes")
     return True
 
 

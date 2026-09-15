@@ -164,3 +164,19 @@ cual en produccion).
 - Cada endpoint valida el rol (`Supervisor`/`Ejecutivo`/`Master`) y filtra
   por campana igual que la vista de escritorio, para que nadie vea o
   reasigne pendientes de una campana que no le corresponde.
+
+## Cuota de Google Sheets (429 Quota exceeded)
+
+Google Sheets tiene un limite gratuito de lecturas por minuto (por
+defecto, 60/min para todo el proyecto de Google Cloud, compartido entre
+TODOS los usuarios de la web ya que la lee siempre la misma cuenta de
+servicio). `api/_sheets.py` cachea en memoria, por el tiempo que dure
+"caliente" la funcion serverless: el handle del libro/pestanas (para no
+reabrir el spreadsheet en cada llamada) y los datos de agentes/agenda/
+estado en vivo/campanas por 12 segundos (se invalida solo al escribir:
+reasignar, crear/editar agente, crear campana). Esto absorbe las rafagas
+tipicas (el frontend pide varios endpoints casi al mismo tiempo, y
+pollea cada 20s), pero con muchos usuarios simultaneos el limite se
+puede seguir alcanzando. Si vuelve a pasar: **Google Cloud Console ->
+APIs & Services -> Google Sheets API -> Quotas** y pedir un aumento
+(es gratis, normalmente se aprueba en minutos u horas).
