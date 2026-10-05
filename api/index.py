@@ -1,9 +1,10 @@
 """API para el panel movil de MDY Call Reminder.
 
 Todas las rutas quedan bajo /api/* via el rewrite en vercel.json (todo el
-trafico de /api/* llega a este mismo archivo). Lee y escribe el mismo libro
-de Google Sheets que usa la app de escritorio (agentes, agenda, estado en
-vivo), respetando las mismas reglas de rol/campana.
+trafico de /api/* llega a este mismo archivo). Lee y escribe la misma base
+de Supabase (Postgres) que usa la app de escritorio desde la migracion de
+Google Sheets (ver MIGRACION_SUPABASE.md en el repo de escritorio, rama
+`migracion-supabase`), respetando las mismas reglas de rol/campana.
 """
 import os
 import sys
@@ -12,7 +13,7 @@ from datetime import datetime
 from flask import Flask, jsonify, request
 
 sys.path.insert(0, __file__.rsplit("/", 1)[0])
-import _sheets as sh
+import _supabase as sh
 import _webpush as wp
 from _auth import crear_token, sesion_desde_request
 
@@ -80,21 +81,21 @@ def login():
     if not usuario or not password:
         return _error("Usuario y contrasena son obligatorios.")
     try:
-        _, registro = sh.buscar_agente(sh.hoja_agentes(), usuario)
+        _, registro = sh.buscar_agente(sh.cliente(), usuario)
     except Exception as e:
-        return _error(f"No se pudo conectar con Google Sheets: {e}", 502)
+        return _error(f"No se pudo conectar con la base de datos: {e}", 502)
     if not registro:
         return _error("Usuario o contrasena incorrectos.", 401)
-    if str(registro.get("Contrasena", "")).strip() != sh.hash_password(password):
+    if str(registro.get("contrasena_hash", "")).strip() != sh.hash_password(password):
         return _error("Usuario o contrasena incorrectos.", 401)
     rol = sh.rol_de_registro(registro)
     if rol not in sh.ROLES_ADMIN:
         return _error("Este usuario no tiene permiso de Supervisor/Ejecutivo/Master.", 403)
     sesion = {
-        "usuario": str(registro.get("Usuario", "")).strip(),
-        "nombre": str(registro.get("Nombre del Agente", "")).strip(),
+        "usuario": str(registro.get("usuario", "")).strip(),
+        "nombre": str(registro.get("nombre_agente", "")).strip(),
         "rol": rol,
-        "campana": str(registro.get("Campana", "")).strip(),
+        "campana": str(registro.get("campana", "") or "").strip(),
         "campanas_asignadas": sh.campanas_asignadas_de_registro(registro),
     }
     try:
@@ -112,39 +113,39 @@ def pendientes():
     try:
         usuarios_permitidos = sh.usuarios_permitidos_para(sesion)
         registros = sh.listar_recordatorios_todos(
-            sh.hoja_agenda(), usuarios_permitidos=usuarios_permitidos
+            sh.cliente(), usuarios_permitidos=usuarios_permitidos
         )
     except Exception as e:
         return _error(f"No se pudo leer la agenda: {e}", 502)
     salida = []
     for r in registros:
-        color, etiqueta = sh.clasificar_semaforo(r.get("_fecha_dt"), r.get("Status"))
+        color, etiqueta = sh.clasificar_semaforo(r.get("_fecha_dt"), r.get("status"))
         salida.append({
             "fila": r.get("_fila"),
-            "usuario": r.get("Usuario", ""),
-            "nombre_agente": r.get("Nombre del agente", ""),
-            "tipo": r.get("Tipo de seguimiento", ""),
-            "fecha_evento": r.get("Fecha y hora del evento", ""),
-            "titulo": r.get("Titulo", ""),
-            "asunto": r.get("Asunto", ""),
-            "motivo": r.get("Motivo", ""),
-            "detalle": r.get("Detalle", ""),
-            "customer_id": r.get("Customer ID", ""),
-            "sot": r.get("Nro de SOT", ""),
-            "status": r.get("Status", ""),
-            "prioridad": r.get("Prioridad", ""),
-            "asignado_por": r.get("Asignado por", ""),
+            "usuario": r.get("usuario", ""),
+            "nombre_agente": r.get("nombre_agente", ""),
+            "tipo": r.get("tipo_seguimiento", ""),
+            "fecha_evento": sh._fmt_fecha(r.get("fecha_hora_evento")),
+            "titulo": r.get("titulo", ""),
+            "asunto": r.get("asunto", ""),
+            "motivo": r.get("motivo", ""),
+            "detalle": r.get("detalle", ""),
+            "customer_id": r.get("customer_id", ""),
+            "sot": r.get("nro_sot", ""),
+            "status": r.get("status", ""),
+            "prioridad": r.get("prioridad", ""),
+            "asignado_por": r.get("asignado_por", ""),
             "semaforo_color": color,
             "semaforo_etiqueta": etiqueta,
-            "notas": r.get("Notas del evento", ""),
-            "anticipacion_min": r.get("Anticipacion (minutos)", ""),
-            "fecha_creacion": r.get("Fecha de creacion", ""),
-            "notificado": r.get("Notificado", ""),
-            "enlace_evidencia": r.get("Enlace evidencia", ""),
-            # El telefono ("Contacto") se guarda cifrado con una clave que
+            "notas": r.get("notas_evento", ""),
+            "anticipacion_min": r.get("anticipacion_minutos", ""),
+            "fecha_creacion": sh._fmt_fecha(r.get("fecha_creacion")),
+            "notificado": "Si" if r.get("notificado") else "No",
+            "enlace_evidencia": r.get("enlace_evidencia", ""),
+            # El telefono ("contacto") se guarda cifrado con una clave que
             # solo tiene la PC de escritorio (crypto.key) - desde la web no
             # se puede descifrar, asi que solo se informa si hay uno cargado.
-            "tiene_contacto": bool(str(r.get("Contacto", "")).strip()),
+            "tiene_contacto": bool(str(r.get("contacto", "")).strip()),
         })
     return jsonify({"ok": True, "pendientes": salida})
 
@@ -156,13 +157,13 @@ def agentes():
         return err
     try:
         campana = sh.campana_activa_para(sesion)
-        registros = sh.listar_agentes(sh.hoja_agentes(), campana=campana)
+        registros = sh.listar_agentes(sh.cliente(), campana=campana)
     except Exception as e:
         return _error(f"No se pudo leer los agentes: {e}", 502)
     salida = [{
-        "usuario": r.get("Usuario", ""),
-        "nombre": r.get("Nombre del Agente", ""),
-        "campana": r.get("Campana", ""),
+        "usuario": r.get("usuario", ""),
+        "nombre": r.get("nombre_agente", ""),
+        "campana": r.get("campana", ""),
         "rol": sh.rol_de_registro(r),
     } for r in registros if sh.rol_de_registro(r) == sh.ROL_AGENTE]
     return jsonify({"ok": True, "agentes": salida})
@@ -175,20 +176,20 @@ def estado():
         return err
     try:
         campana = sh.campana_activa_para(sesion)
-        registros = sh.listar_estado_en_vivo(sh.hoja_estado_en_vivo(), campana=campana)
+        registros = sh.listar_estado_en_vivo(sh.cliente(), campana=campana)
     except Exception as e:
         return _error(f"No se pudo leer el estado en vivo: {e}", 502)
     salida = []
     for r in registros:
         conectado = sh.conectado_ahora(r)
         salida.append({
-            "usuario": r.get("Usuario", ""),
-            "nombre_agente": r.get("Nombre del agente", ""),
-            "campana": r.get("Campana", ""),
-            "en_mute": str(r.get("En mute", "")).strip().lower() == "si" and conectado,
+            "usuario": r.get("usuario", ""),
+            "nombre_agente": r.get("nombre_agente", ""),
+            "campana": r.get("campana", ""),
+            "en_mute": bool(r.get("en_mute")) and conectado,
             "conectado": conectado,
-            "ultima_actualizacion": r.get("Ultima actualizacion", ""),
-            "ultimo_latido": r.get("Ultimo latido", ""),
+            "ultima_actualizacion": sh._fmt_fecha(r.get("ultima_actualizacion")),
+            "ultimo_latido": sh._fmt_fecha(r.get("ultimo_latido")),
         })
     return jsonify({"ok": True, "estado": salida})
 
@@ -204,17 +205,17 @@ def reasignar():
     if not fila or not nuevo_usuario:
         return _error("Faltan 'fila' y/o 'nuevo_usuario'.")
     try:
-        ws_agentes = sh.hoja_agentes()
-        _, agente = sh.buscar_agente(ws_agentes, nuevo_usuario)
+        cli = sh.cliente()
+        _, agente = sh.buscar_agente(cli, nuevo_usuario)
         if not agente:
             return _error("El agente destino no existe.", 404)
         campana_activa = sh.campana_activa_para(sesion)
         permitidas = sh._filtro_campanas_normalizado(campana_activa)
-        if permitidas and str(agente.get("Campana", "")).strip().lower() not in permitidas:
+        if permitidas and str(agente.get("campana", "")).strip().lower() not in permitidas:
             return _error("Ese agente no pertenece a una campana que puedas administrar.", 403)
         sh.reasignar_recordatorio(
-            sh.hoja_agenda(), int(fila), nuevo_usuario,
-            str(agente.get("Nombre del Agente", "")).strip(),
+            cli, int(fila), nuevo_usuario,
+            str(agente.get("nombre_agente", "")).strip(),
         )
     except Exception as e:
         return _error(f"No se pudo reasignar: {e}", 502)
@@ -222,7 +223,7 @@ def reasignar():
 
 
 def _agente_en_alcance(sesion, agente):
-    """True si 'agente' (registro de la hoja de agentes) cae dentro de la
+    """True si 'agente' (registro de la tabla agentes) cae dentro de la
     campana activa de la sesion (o si la sesion no tiene restriccion,
     ej. Master). Se usa para que un Supervisor/Ejecutivo con campanas
     asignadas no vea ni administre agentes de otra campana via la API,
@@ -231,7 +232,7 @@ def _agente_en_alcance(sesion, agente):
     permitidas = sh._filtro_campanas_normalizado(campana_activa)
     if not permitidas:
         return True
-    return str(agente.get("Campana", "")).strip().lower() in permitidas
+    return str(agente.get("campana", "")).strip().lower() in permitidas
 
 
 # ---------------------------------------------------------------------
@@ -246,14 +247,14 @@ def seguimiento_get():
     if not fila:
         return _error("Falta el parametro 'fila'.")
     try:
-        registros = sh.listar_seguimientos(sh.hoja_seguimiento(), fila)
+        registros = sh.listar_seguimientos(sh.cliente(), int(fila))
     except Exception as e:
         return _error(f"No se pudo leer el seguimiento: {e}", 502)
     salida = [{
-        "usuario": r.get("Usuario", ""),
-        "nombre_agente": r.get("Nombre del agente", ""),
-        "fecha_hora": r.get("Fecha y hora", ""),
-        "comentario": r.get("Comentario", ""),
+        "usuario": r.get("usuario", ""),
+        "nombre_agente": r.get("nombre_agente", ""),
+        "fecha_hora": sh._fmt_fecha(r.get("fecha_hora")),
+        "comentario": r.get("comentario", ""),
     } for r in registros]
     return jsonify({"ok": True, "seguimiento": salida})
 
@@ -270,7 +271,7 @@ def seguimiento_post():
         return _error("Faltan 'fila' y/o 'comentario'.")
     try:
         sh.agregar_seguimiento(
-            sh.hoja_seguimiento(), fila, sesion["usuario"], sesion["nombre"], comentario
+            sh.cliente(), int(fila), sesion["usuario"], sesion["nombre"], comentario
         )
     except Exception as e:
         return _error(f"No se pudo agregar el comentario: {e}", 502)
@@ -286,7 +287,7 @@ def campanas_get():
     if err:
         return err
     try:
-        nombres = sh.listar_campanas(sh.hoja_campanas())
+        nombres = sh.listar_campanas(sh.cliente())
     except Exception as e:
         return _error(f"No se pudo leer las campanas: {e}", 502)
     campana_activa = sh.campana_activa_para(sesion)
@@ -306,7 +307,7 @@ def campanas_post():
     if not nombre:
         return _error("Falta 'nombre'.")
     try:
-        creada = sh.crear_campana(sh.hoja_campanas(), nombre)
+        creada = sh.crear_campana(sh.cliente(), nombre)
     except Exception as e:
         return _error(f"No se pudo crear la campana: {e}", 502)
     if not creada:
@@ -324,13 +325,13 @@ def gestion_agentes_get():
         return err
     try:
         campana = sh.campana_activa_para(sesion)
-        registros = sh.listar_agentes(sh.hoja_agentes(), campana=campana)
+        registros = sh.listar_agentes(sh.cliente(), campana=campana)
     except Exception as e:
         return _error(f"No se pudo leer los agentes: {e}", 502)
     salida = [{
-        "usuario": r.get("Usuario", ""),
-        "nombre": r.get("Nombre del Agente", ""),
-        "campana": r.get("Campana", ""),
+        "usuario": r.get("usuario", ""),
+        "nombre": r.get("nombre_agente", ""),
+        "campana": r.get("campana", ""),
         "rol": sh.rol_de_registro(r),
         "campanas_asignadas": sh.campanas_asignadas_de_registro(r),
     } for r in registros]
@@ -357,11 +358,11 @@ def gestion_agentes_post():
     if permitidas and campana.strip().lower() not in permitidas:
         return _error("No podes crear agentes fuera de tu(s) campana(s).", 403)
     try:
-        ws = sh.hoja_agentes()
-        _, existente = sh.buscar_agente(ws, usuario)
+        cli = sh.cliente()
+        _, existente = sh.buscar_agente(cli, usuario, incluir_inactivos=True)
         if existente:
             return _error("Ese usuario ya existe.", 409)
-        sh.crear_agente(ws, usuario, nombre, campana, password, rol=rol)
+        sh.crear_agente(cli, usuario, nombre, campana, password, rol=rol)
     except Exception as e:
         return _error(f"No se pudo crear el agente: {e}", 502)
     return jsonify({"ok": True})
@@ -374,8 +375,8 @@ def gestion_agentes_patch(usuario):
         return err
     datos = request.get_json(silent=True) or {}
     try:
-        ws = sh.hoja_agentes()
-        fila, agente = sh.buscar_agente(ws, usuario)
+        cli = sh.cliente()
+        usuario_pk, agente = sh.buscar_agente(cli, usuario)
         if not agente:
             return _error("Ese agente no existe.", 404)
         if not _agente_en_alcance(sesion, agente):
@@ -386,7 +387,7 @@ def gestion_agentes_patch(usuario):
             if permitidas and str(nueva_campana).strip().lower() not in permitidas:
                 return _error("No podes mover el agente fuera de tu(s) campana(s).", 403)
         sh.actualizar_agente(
-            ws, fila,
+            cli, usuario_pk,
             nombre=datos.get("nombre"),
             campana=nueva_campana,
             rol=datos.get("rol"),
@@ -411,13 +412,13 @@ def config_remota_post():
     if not usuario or not isinstance(config, dict) or not config:
         return _error("Faltan 'usuario' y/o 'config' (objeto con los campos a empujar).")
     try:
-        ws_agentes = sh.hoja_agentes()
-        _, agente = sh.buscar_agente(ws_agentes, usuario)
+        cli = sh.cliente()
+        _, agente = sh.buscar_agente(cli, usuario)
         if not agente:
             return _error("Ese agente no existe.", 404)
         if not _agente_en_alcance(sesion, agente):
             return _error("Ese agente no pertenece a una campana que puedas administrar.", 403)
-        sh.enviar_config_remota(sh.hoja_config_remota(), usuario, config)
+        sh.enviar_config_remota(cli, usuario, config)
     except Exception as e:
         return _error(f"No se pudo enviar la configuracion: {e}", 502)
     return jsonify({"ok": True})
@@ -460,7 +461,7 @@ def push_suscribir():
     if not isinstance(suscripcion, dict) or not suscripcion.get("endpoint"):
         return _error("Falta 'suscripcion' (el objeto que entrega PushManager.subscribe()).")
     try:
-        sh.guardar_suscripcion(sh.hoja_push_subs(), sesion["usuario"], suscripcion)
+        sh.guardar_suscripcion(sh.cliente(), sesion["usuario"], suscripcion)
     except Exception as e:
         return _error(f"No se pudo guardar la suscripcion: {e}", 502)
     return jsonify({"ok": True})
@@ -476,7 +477,7 @@ def push_desuscribir():
     if not endpoint:
         return _error("Falta 'endpoint'.")
     try:
-        sh.eliminar_suscripcion(sh.hoja_push_subs(), endpoint)
+        sh.eliminar_suscripcion(sh.cliente(), endpoint)
     except Exception as e:
         return _error(f"No se pudo quitar la suscripcion: {e}", 502)
     return jsonify({"ok": True})
@@ -499,7 +500,7 @@ def _autorizar_verificacion():
     return True, None
 
 
-def _enviar_a_usuarios(usuarios, subs_todas, payload, vapid_pub, vapid_priv, vapid_sub, subs_ws):
+def _enviar_a_usuarios(usuarios, subs_todas, payload, vapid_pub, vapid_priv, vapid_sub, cli):
     usuarios_norm = {u.strip().lower() for u in usuarios}
     enviados = 0
     for item in subs_todas:
@@ -514,7 +515,7 @@ def _enviar_a_usuarios(usuarios, subs_todas, payload, vapid_pub, vapid_priv, vap
         except wp.ErrorPush as e:
             if e.codigo in (404, 410):
                 try:
-                    sh.eliminar_suscripcion(subs_ws, item["suscripcion"].get("endpoint"))
+                    sh.eliminar_suscripcion(cli, item["suscripcion"].get("endpoint"))
                 except Exception:
                     pass
         except Exception:
@@ -536,37 +537,35 @@ def push_verificar():
         return _error(str(e), 500)
 
     try:
-        ws_agentes = sh.hoja_agentes()
-        agentes = sh.listar_agentes(ws_agentes)
-        campana_de_usuario = {a.get("Usuario", ""): a.get("Campana", "") for a in agentes}
-        pendientes = sh.listar_recordatorios_todos(sh.hoja_agenda())
-        subs_ws = sh.hoja_push_subs()
-        subs_todas = sh.listar_suscripciones(subs_ws)
-        notif_ws = sh.hoja_push_notificados()
+        cli = sh.cliente()
+        agentes_todos = sh.listar_agentes(cli)
+        campana_de_usuario = {a.get("usuario", ""): a.get("campana", "") for a in agentes_todos}
+        pendientes = sh.listar_recordatorios_todos(cli)
+        subs_todas = sh.listar_suscripciones(cli)
     except Exception as e:
         return _error(f"No se pudo leer los datos para verificar: {e}", 502)
 
     # Solo pendientes vencidos: no mute ni tiempo de espera en llamada -
-    # ese ultimo dato ni siquiera llega a Sheets, es puramente local al
+    # ese ultimo dato ni siquiera llega a la base, es puramente local al
     # escritorio del agente mientras esta en la llamada.
     avisos_enviados = 0
 
     for p in pendientes:
-        color, _et = sh.clasificar_semaforo(p.get("_fecha_dt"), p.get("Status"))
+        color, _et = sh.clasificar_semaforo(p.get("_fecha_dt"), p.get("status"))
         if color != "rojo":
             continue
         clave = f"vencido:{p.get('_fila')}"
-        if sh.ya_notificado(notif_ws, clave):
+        if sh.ya_notificado(cli, clave):
             continue
-        campana = campana_de_usuario.get(p.get("Usuario", ""), "")
-        destinatarios = sh.usuarios_admin_con_alcance(ws_agentes, campana)
+        campana = campana_de_usuario.get(p.get("usuario", ""), "")
+        destinatarios = sh.usuarios_admin_con_alcance(cli, campana)
         payload = {
             "title": "Pendiente vencido",
-            "body": f"{p.get('Titulo') or p.get('Tipo de seguimiento') or 'Pendiente'} · {p.get('Nombre del agente', '')}",
+            "body": f"{p.get('titulo') or p.get('tipo_seguimiento') or 'Pendiente'} · {p.get('nombre_agente', '')}",
             "url": "/",
         }
-        avisos_enviados += _enviar_a_usuarios(destinatarios, subs_todas, payload, pub, priv, subject, subs_ws)
-        sh.marcar_notificado(notif_ws, clave)
+        avisos_enviados += _enviar_a_usuarios(destinatarios, subs_todas, payload, pub, priv, subject, cli)
+        sh.marcar_notificado(cli, clave)
 
     return jsonify({"ok": True, "avisos_enviados": avisos_enviados})
 
