@@ -30,8 +30,9 @@ de esa migracion; la hoja de Sheets ya no se usa.)
   avance sin salir del pendiente.
 - **En vivo**: agentes conectados/en mute ahora, con los muteados
   agrupados arriba (lo unico realmente accionable).
-- **Analiticas**: pendientes por estado ahora, ranking de agentes con mas
-  vencidos y cumplimiento por campana.
+- **Analiticas**: pendientes por estado ahora, tendencia de cumplimiento de
+  SLA de los ultimos 7 dias (con el delta de hoy contra el promedio de la
+  semana), ranking de agentes con mas vencidos y cumplimiento por campana.
 - **Mas**: para Ejecutivo/Master, alta **y edicion** de agentes (nombre,
   rol, campana) y alta de campanas nuevas; para cualquier rol admin,
   **configuracion remota completa** (no solo el semaforo: alertas de
@@ -129,6 +130,29 @@ servicio externo gratuito (ej. [cron-job.org](https://cron-job.org)) cada
 5-10 minutos, mandando el header `Authorization: Bearer <el mismo
 CRON_SECRET>`. Un Master tambien puede dispararla a mano en cualquier
 momento desde **Mas -> "Verificar vencidos ahora"**.
+
+## Capacidad y limites (plan gratuito de Supabase)
+
+Este proyecto corre sobre el plan gratuito de Supabase. El limite que
+manda no es el tamano de la base (500 MB antes de pasar a solo lectura;
+una agenda de call center tarda anos en llegar ahi) sino el **ancho de
+banda (egress): 10 GB/mes** entre las dos apps que hablan con la misma
+base. Con el sondeo fijo de 20 s de la web (`POLL_MS`), la cuota gratuita
+alcanza para unos 8-9 admins conectados a jornada completa en paralelo;
+como margen de seguridad conviene no superar ~6 admins concurrentes
+continuos sin revisar el consumo real en el dashboard de Supabase
+(Organization -> Usage).
+
+Supabase Realtime ya esta habilitado a nivel de base en `estado_en_vivo`,
+`config_remota` y `agenda`, pero ni escritorio ni esta web lo usan todavia
+- ambos siguen sondeando por HTTP a intervalo fijo. Reemplazar ese sondeo
+por una suscripcion Realtime es la mejora de mayor impacto disponible si
+el consumo se acerca al limite (baja latencia y egress a la vez), antes de
+pensar en subir a Supabase Pro (USD 25/mes, 250 GB).
+
+El plan gratuito tambien pausa proyectos con poca actividad en 7 dias; el
+Cron diario de `/api/push/verificar` (ver mas abajo) ya genera actividad
+suficiente para evitarlo.
 
 ## Deploy en Vercel
 
