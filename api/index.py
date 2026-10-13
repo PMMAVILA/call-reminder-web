@@ -572,4 +572,11 @@ def push_verificar():
 
 @app.route("/api/salud", methods=["GET"])
 def salud():
-    return jsonify({"ok": True, "hora": datetime.now().isoformat()})
+    # "base": comprueba que SUPABASE_KEY sigue dando acceso (con RLS activo
+    # tiene que ser la service_role; con la anon da "sin acceso").
+    try:
+        sh.cliente().table("push_notificados").select("clave").limit(1).execute()
+        base = "ok"
+    except Exception as e:
+        base = "sin acceso" if "permission denied" in str(e).lower() or "42501" in str(e) else "error"
+    return jsonify({"ok": True, "hora": datetime.now().isoformat(), "base": base})

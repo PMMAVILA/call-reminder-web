@@ -76,10 +76,16 @@ con `/api/*`.
 Configurar en el proyecto de Vercel (Settings -> Environment Variables):
 
 - `SUPABASE_URL`: la URL del proyecto, ej. `https://<project-ref>.supabase.co`.
-- `SUPABASE_KEY`: la clave **anon** `public` del proyecto (Supabase
-  Dashboard -> el proyecto -> Settings -> API Keys - la `anon`/`public`,
-  NUNCA la `service_role`). Es la misma clave que ya usa la app de
-  escritorio en `supabase_config.json`.
+- `SUPABASE_KEY`: la clave **`service_role`** del proyecto (Supabase
+  Dashboard -> el proyecto -> Settings -> API Keys -> pestana "Legacy
+  API keys" -> `service_role`, formato JWT `eyJ...`). Desde octubre 2026
+  la base tiene RLS activo y la clave `anon` ya no lee nada; la web entra
+  con `service_role` porque es un backend que valida rol y campana en su
+  propio codigo. Esta clave da acceso total: vive SOLO en esta variable
+  de Vercel, nunca en el navegador ni en el repo. Tiene que ser la
+  "legacy" (JWT): `supabase==2.9.1` rechaza las claves nuevas
+  `sb_secret_...`. Para comprobarla: `GET /api/salud` devuelve
+  `"base": "ok"`.
 - `JWT_SECRET`: una cadena aleatoria larga (ej. `openssl rand -hex 32`)
   para firmar las sesiones. No debe coincidir con ningun otro secreto.
 - `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`: el par de claves que firma las
@@ -172,7 +178,7 @@ cd mobile_web
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 export SUPABASE_URL="https://<project-ref>.supabase.co"
-export SUPABASE_KEY="<clave anon>"
+export SUPABASE_KEY="<clave service_role>"
 export JWT_SECRET="lo-que-sea-para-probar"
 python3 -c "from api.index import app; app.run(port=5000, debug=True)"
 ```
@@ -192,13 +198,10 @@ cual en produccion).
 - Cada endpoint valida el rol (`Supervisor`/`Ejecutivo`/`Master`) y filtra
   por campana igual que la vista de escritorio, para que nadie vea o
   reasigne pendientes de una campana que no le corresponde.
-- **RLS (Row Level Security) esta desactivado en las 8 tablas del
-  esquema** - decision ya tomada y documentada en `MIGRACION_SUPABASE.md`
-  (seccion 9): sin sesiones reales de Supabase Auth, una politica de RLS
-  no tiene forma de distinguir "este pedido es realmente del agente X" de
-  "alguien con la clave `anon` dice ser el agente X", asi que activarla
-  hoy daria una falsa sensacion de seguridad sin bloquear nada real. Es
-  el mismo nivel de confianza que ya tenia la credencial unica de Google
-  antes de la migracion - no una regresion nueva de este proyecto. Control
-  de acceso real por agente requeriria adoptar Supabase Auth, un proyecto
-  aparte.
+- **RLS (Row Level Security) activo en todas las tablas** (octubre 2026,
+  ver `MIGRACION_SUPABASE.md` en el repo de escritorio): la app de
+  escritorio inicia sesion con Supabase Auth y cada usuario solo alcanza
+  lo de su rol y campana; la clave `anon` ya no lee ni escribe nada.
+  Esta web no pasa por esas reglas porque entra con `service_role` desde
+  el servidor y aplica las mismas reglas de rol/campana en cada endpoint;
+  `push_subs` y `push_notificados` solo son accesibles para ella.
