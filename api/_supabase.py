@@ -13,6 +13,7 @@ propias de la web (push_subs, push_notificados).
 """
 import hashlib
 import os
+import re
 from datetime import datetime, timedelta, timezone
 
 from supabase import create_client
@@ -170,12 +171,18 @@ def listar_agentes(cliente_db, campana=None, incluir_inactivos=False):
     return [r for r in registros if str(r.get("campana", "")).strip().lower() in permitidas]
 
 
+_USUARIO_VALIDO = re.compile(r"^[A-Za-z0-9._@-]+$")
+
+
 def buscar_agente(cliente_db, usuario, incluir_inactivos=False):
+    """Busca por usuario exacto (sin distinguir mayusculas). Se usa ilike
+    para eso, asi que se rechazan los comodines (* %) y se escapa el _: si
+    no, "*" en el login encontraba a cualquier agente."""
     usuario = (usuario or "").strip()
-    if cliente_db is None or not usuario:
+    if cliente_db is None or not usuario or not _USUARIO_VALIDO.match(usuario):
         return None, None
     try:
-        query = cliente_db.table("agentes").select("*").ilike("usuario", usuario)
+        query = cliente_db.table("agentes").select("*").ilike("usuario", usuario.replace("_", "\\_"))
         if not incluir_inactivos:
             query = query.eq("activo", True)
         data = query.limit(1).execute().data
