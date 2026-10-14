@@ -302,6 +302,8 @@ def campanas_post():
     sesion, err = _requerir_gestion()
     if err:
         return err
+    if sesion["rol"] != sh.ROL_MASTER:
+        return _error("Solo el Master puede crear campanas.", 403)
     datos = request.get_json(silent=True) or {}
     nombre = str(datos.get("nombre", "")).strip()
     if not nombre:
@@ -318,6 +320,17 @@ def campanas_post():
 # ---------------------------------------------------------------------
 # GESTION DE AGENTES (alta y edicion de rol/campana)
 # ---------------------------------------------------------------------
+# Mismas reglas que el escritorio y que el trigger agentes_guardia de la
+# base (que la web no activa: entra con service_role, sin auth.uid()):
+#   Master    sin restriccion.
+#   Ejecutivo solo crea o edita Agentes y Supervisores de sus campanas; no
+#             toca cuentas Ejecutivo/Master ni asigna "campanas de vista".
+ROLES_DE_EJECUTIVO = (sh.ROL_AGENTE, sh.ROL_SUPERVISOR)
+
+
+def _rol_permitido(sesion, rol):
+    return sesion["rol"] == sh.ROL_MASTER or rol in ROLES_DE_EJECUTIVO
+
 @app.route("/api/gestion/agentes", methods=["GET"])
 def gestion_agentes_get():
     sesion, err = _requerir_gestion()
@@ -353,6 +366,8 @@ def gestion_agentes_post():
         return _error("Faltan datos: usuario, nombre, campana y password son obligatorios.")
     if rol not in (sh.ROL_AGENTE, sh.ROL_SUPERVISOR, sh.ROL_EJECUTIVO, sh.ROL_MASTER):
         return _error("Rol invalido.")
+    if not _rol_permitido(sesion, rol):
+        return _error("Solo el Master puede crear cuentas Ejecutivo o Master.", 403)
     campana_activa = sh.campana_activa_para(sesion)
     permitidas = sh._filtro_campanas_normalizado(campana_activa)
     if permitidas and campana.strip().lower() not in permitidas:
@@ -381,6 +396,14 @@ def gestion_agentes_patch(usuario):
             return _error("Ese agente no existe.", 404)
         if not _agente_en_alcance(sesion, agente):
             return _error("Ese agente no pertenece a una campana que puedas administrar.", 403)
+        if sesion["rol"] != sh.ROL_MASTER:
+            if sh.rol_de_registro(agente) not in ROLES_DE_EJECUTIVO:
+                return _error("Solo el Master puede editar cuentas Ejecutivo o Master.", 403)
+            nuevo_rol = datos.get("rol")
+            if nuevo_rol is not None and not _rol_permitido(sesion, str(nuevo_rol).strip()):
+                return _error("Solo el Master puede asignar el rol Ejecutivo o Master.", 403)
+            if datos.get("campanas_asignadas") is not None:
+                return _error("Solo el Master puede asignar campanas de vista.", 403)
         nueva_campana = datos.get("campana")
         if nueva_campana is not None:
             permitidas = sh._filtro_campanas_normalizado(sh.campana_activa_para(sesion))
