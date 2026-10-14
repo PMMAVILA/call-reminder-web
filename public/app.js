@@ -62,6 +62,13 @@
     $("#topbar-rol").textContent = sesion.rol;
     $("#mas-admin").hidden = !esGestion();
     $("#btn-verificar-push").hidden = sesion.rol !== "Master";
+    // Solo el Master crea cuentas Ejecutivo/Master y campanas (el servidor
+    // tambien lo exige; esto solo evita ofrecer lo que va a rechazar).
+    const esMaster = sesion.rol === "Master";
+    document.querySelectorAll('#ag-rol option, #ea-rol option').forEach((op) => {
+      if (op.value === "Ejecutivo" || op.value === "Master") { op.hidden = !esMaster; op.disabled = !esMaster; }
+    });
+    $("#form-nueva-campana").hidden = !esMaster;
     cargarTodo();
     actualizarEstadoPush();
     if (pollTimer) clearInterval(pollTimer);
@@ -629,7 +636,8 @@
           </div>
           <div style="display:flex;align-items:center;gap:8px">
             <span class="card-badge color-verde">${escapeHtml(a.rol)}</span>
-            <button class="btn-reasignar" data-editar-agente="${escapeHtml(a.usuario)}">Editar</button>
+            ${(sesion.rol === "Master" || a.rol === "Agente" || a.rol === "Supervisor")
+              ? `<button class="btn-reasignar" data-editar-agente="${escapeHtml(a.usuario)}">Editar</button>` : ""}
           </div>
         </div>`).join("") : '<div class="vacio">Sin agentes todavia.</div>';
       cont.querySelectorAll("[data-editar-agente]").forEach((btn) => {
