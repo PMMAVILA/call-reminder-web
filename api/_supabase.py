@@ -13,7 +13,7 @@ propias de la web (push_subs, push_notificados).
 """
 import hashlib
 import os
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from supabase import create_client
 
@@ -105,6 +105,24 @@ def campana_activa_para(sesion):
             return tuple(asignadas)
         return None
     return None
+
+
+# Zona horaria de la operacion. El escritorio guarda la hora local de la PC
+# (datetime.now() sin zona) y Postgres la etiqueta como UTC; Vercel corre en
+# UTC, asi que comparar contra datetime.now() del servidor adelantaba 5 h
+# (agentes "desconectados", pendientes "vencidos" antes de tiempo).
+ZONA_HORARIA = os.environ.get("ZONA_HORARIA", "America/Lima")
+try:
+    from zoneinfo import ZoneInfo
+    _ZONA = ZoneInfo(ZONA_HORARIA)
+except Exception:
+    _ZONA = timezone(timedelta(hours=-5))  # Peru: UTC-5, sin horario de verano
+
+
+def ahora_local():
+    """Hora de reloj de la operacion, naive: misma convencion que los
+    timestamps que escribe el escritorio."""
+    return datetime.now(_ZONA).replace(tzinfo=None)
 
 
 def _parsear_fecha(valor):
@@ -291,7 +309,7 @@ def listar_recordatorios_todos(cliente_db, fecha=None, status=None, usuarios_per
         permitidos = list(usuarios_permitidos)
         if not permitidos:
             return []
-    desde = (datetime.now() - timedelta(days=DIAS_ATENDIDOS)).replace(microsecond=0).isoformat()
+    desde = (ahora_local() - timedelta(days=DIAS_ATENDIDOS)).replace(microsecond=0).isoformat()
     registros = []
     try:
         inicio = 0
@@ -352,7 +370,7 @@ def clasificar_semaforo(fecha_evento_dt, status, cfg=None):
         return "gris", "Atendido"
     if fecha_evento_dt is None:
         return "amarillo", "Sin fecha"
-    ahora = datetime.now()
+    ahora = ahora_local()
     diff_min = (fecha_evento_dt - ahora).total_seconds() / 60.0
     verde_min = cfg.get("semaforo_verde_min", 30)
     amarillo_min = cfg.get("semaforo_amarillo_min", 0)
@@ -368,7 +386,7 @@ def conectado_ahora(registro_estado):
     dt = _parsear_fecha(registro_estado.get("ultimo_latido"))
     if dt is None:
         return False
-    return (datetime.now() - dt).total_seconds() <= UMBRAL_LATIDO_SEG
+    return (ahora_local() - dt).total_seconds() <= UMBRAL_LATIDO_SEG
 
 
 # =====================================================
