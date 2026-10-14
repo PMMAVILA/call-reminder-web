@@ -8,7 +8,6 @@ Google Sheets (ver MIGRACION_SUPABASE.md en el repo de escritorio, rama
 """
 import os
 import sys
-from datetime import datetime
 
 from flask import Flask, jsonify, request
 
@@ -602,4 +601,4 @@ def salud():
         base = "ok"
     except Exception as e:
         base = "sin acceso" if "permission denied" in str(e).lower() or "42501" in str(e) else "error"
-    return jsonify({"ok": True, "hora": datetime.now().isoformat(), "base": base})
+    return jsonify({"ok": True, "hora": sh.ahora_local().isoformat(timespec="seconds"), "zona": sh.ZONA_HORARIA, "base": base})
