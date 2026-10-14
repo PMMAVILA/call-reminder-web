@@ -53,54 +53,8 @@
     return data;
   }
 
-  // ---------- Vista del agente ----------
-  const NOMBRES_MEDALLA = {
-    tnps_chispa: "Chispa", tnps_llama: "Llama", tnps_corazon_fuego: "Corazón de fuego",
-    tmg_agil: "Ágil", tmg_relampago: "Relámpago", tmg_maestro_tiempo: "Maestro del tiempo",
-    doble_corona: "Doble corona", numero_uno: "Número 1", remontada: "Remontada", leyenda_mdy: "Leyenda MDY",
-  };
-  function fmtTmg(seg) {
-    if (seg === null || seg === undefined) return "–";
-    const s = Math.round(seg);
-    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-  }
-  function fmtTnps(v) { return v === null || v === undefined ? "–" : Number(v).toFixed(1); }
-
-  async function cargarAgente() {
-    try {
-      const d = await apiFetch("/yo");
-      const r = d.ranking, c = d.campana;
-      $("#agente-corte").textContent = c && c.corte ? `datos al ${c.corte.split("-").reverse().slice(0, 2).join("/")}` : "";
-      $("#agente-puesto").textContent = r ? `${r.puesto}°` : "–";
-      $("#agente-tnps").textContent = r ? fmtTnps(r.tnps) : "–";
-      $("#agente-tmg").textContent = r ? fmtTmg(r.tmg_seg) : "–";
-      $("#agente-tnps-camp").textContent = c ? `campaña ${fmtTnps(c.tnps)}` : "";
-      $("#agente-tmg-camp").textContent = c ? `campaña ${fmtTmg(c.tmg_seg)}` : "";
-      const meds = (d.medallas || []).map((m) => `${NOMBRES_MEDALLA[m.medalla] || m.medalla} (${m.fecha.split("-").reverse().slice(0, 2).join("/")})`);
-      $("#agente-rachas").innerHTML = r
-        ? `<div class="kpi-line"><span>Racha TNPS</span><strong>${r.racha_tnps ?? 0} días</strong></div>
-           <div class="kpi-line"><span>Racha TMG</span><strong>${r.racha_tmg ?? 0} días</strong></div>
-           <div class="kpi-line"><span>Encuestas / llamadas</span><strong>${r.encuestas ?? 0} / ${r.llamadas ?? 0}</strong></div>
-           <p class="resumen" style="margin:8px 0 0">${meds.length ? "Medallas recientes: " + escapeHtml(meds.join(" · ")) : "Todavía no tienes medallas este mes. ¡A por la primera!"}</p>`
-        : `<p class="resumen" style="margin:0">Todavía no apareces en el ranking del mes: tus números se ven cuando tengas atenciones en el reporte.</p>`;
-    } catch (e) {
-      $("#agente-rachas").innerHTML = `<p class="resumen" style="margin:0">${escapeHtml(e.message)}</p>`;
-    }
-  }
-
-  function mostrarAgente() {
-    $("#pantalla-login").hidden = true;
-    $("#pantalla-seguimiento").hidden = true;
-    $("#pantalla-panel").hidden = true;
-    $("#pantalla-agente").hidden = false;
-    $("#agente-nombre").textContent = sesion.nombre || sesion.usuario;
-    cargarAgente();
-    actualizarEstadoPush();
-  }
-
   // ---------- Login / sesion ----------
   function mostrarPanel() {
-    if (sesion && sesion.rol === "Agente") return mostrarAgente();
     $("#pantalla-login").hidden = true;
     $("#pantalla-seguimiento").hidden = true;
     $("#pantalla-panel").hidden = false;
@@ -121,7 +75,6 @@
     localStorage.removeItem(LS_SESION);
     if (pollTimer) clearInterval(pollTimer);
     $("#pantalla-panel").hidden = true;
-    $("#pantalla-agente").hidden = true;
     $("#pantalla-seguimiento").hidden = true;
     $("#pantalla-login").hidden = false;
   }
@@ -155,7 +108,6 @@
   });
 
   $("#btn-salir").addEventListener("click", cerrarSesion);
-  $("#btn-salir-agente").addEventListener("click", cerrarSesion);
 
   // ---------- Tabs (barra inferior) ----------
   document.querySelectorAll(".tab-item").forEach((btn) => {
@@ -893,19 +845,20 @@
   }
 
   async function actualizarEstadoPush() {
-    let texto;
+    const txt = $("#push-estado");
     if (!pushSoportado()) {
-      texto = "No disponible en este navegador";
-    } else if (Notification.permission === "denied") {
-      texto = "Bloqueadas (revisa los permisos del sitio)";
-    } else {
-      const sub = await suscripcionActual().catch(() => null);
-      texto = sub ? "Activadas en este dispositivo (toca para desactivar)" : "Desactivadas (toca para activar)";
+      txt.textContent = "No disponible en este navegador";
+      return;
     }
-    ["#push-estado", "#push-estado-agente"].forEach((id) => { const el = $(id); if (el) el.textContent = texto; });
+    if (Notification.permission === "denied") {
+      txt.textContent = "Bloqueadas (revisa los permisos del sitio)";
+      return;
+    }
+    const sub = await suscripcionActual().catch(() => null);
+    txt.textContent = sub ? "Activadas en este dispositivo" : "Desactivadas";
   }
 
-  async function alternarPush() {
+  $("#btn-push-toggle").addEventListener("click", async () => {
     if (!pushSoportado()) {
       mostrarToast("Este navegador no soporta notificaciones push.");
       return;
@@ -935,9 +888,7 @@
       mostrarToast(e.message || "No se pudo cambiar el estado de las notificaciones.");
     }
     actualizarEstadoPush();
-  }
-  $("#btn-push-toggle").addEventListener("click", alternarPush);
-  $("#btn-push-agente").addEventListener("click", alternarPush);
+  });
 
   $("#btn-verificar-push").addEventListener("click", async () => {
     try {
@@ -950,7 +901,6 @@
 
   // ---------- Guia de instalacion ----------
   $("#btn-como-instalar").addEventListener("click", () => { $("#modal-instalar").hidden = false; });
-  $("#btn-como-instalar-agente").addEventListener("click", () => { $("#modal-instalar").hidden = false; });
   document.querySelectorAll('[data-plataforma]').forEach((chip) => {
     chip.addEventListener("click", () => {
       document.querySelectorAll('[data-plataforma]').forEach((c) => c.classList.remove("on"));

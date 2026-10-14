@@ -13,7 +13,7 @@ propias de la web (push_subs, push_notificados).
 """
 import hashlib
 import os
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from supabase import create_client
 
@@ -461,73 +461,3 @@ def marcar_notificado(cliente_db, clave):
         return True
     except Exception:
         return False
-
-
-# =====================================================================
-# Avisos de desempeno (TNPS / TMG) y vista del agente
-# =====================================================================
-def puede_ver_campana(sesion, campana):
-    """True si la sesion (rol, campana, campanas_asignadas) alcanza esa
-    campana. Mismo criterio que campana_activa_para()."""
-    alcance = campana_activa_para(sesion)
-    if alcance is None:
-        return sesion["rol"] in (ROL_MASTER, ROL_EJECUTIVO)
-    if isinstance(alcance, tuple):
-        return campana in alcance
-    return campana == alcance
-
-
-def usuario_de_token_supabase(token):
-    """Valida un access_token de Supabase Auth (el del app de escritorio)
-    preguntandole a Supabase quien es, y devuelve el usuario del app
-    (app_metadata.usuario, que solo escribe el servidor) o None."""
-    import json as _json
-    import urllib.request
-    url = os.environ.get("SUPABASE_URL", "").rstrip("/")
-    key = os.environ.get("SUPABASE_KEY", "")
-    if not url or not key or not token:
-        return None
-    req = urllib.request.Request(f"{url}/auth/v1/user",
-                                 headers={"apikey": key, "Authorization": f"Bearer {token}"})
-    try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            datos = _json.loads(resp.read().decode("utf-8"))
-    except Exception:
-        return None
-    usuario = ((datos or {}).get("app_metadata") or {}).get("usuario")
-    return str(usuario).strip() if usuario else None
-
-
-def mi_desempeno(cliente_db, usuario, campana):
-    """Resumen del agente: su fila del ultimo ranking publicado de su
-    campana, el resultado de la campana (TNPS ponderado por encuestas, TMG
-    por llamadas) y sus medallas de los ultimos 30 dias."""
-    out = {"ranking": None, "campana": None, "medallas": []}
-    if not campana:
-        return out
-    meses = (cliente_db.table("kpi_ranking").select("mes").eq("campana", campana)
-             .order("mes", desc=True).limit(1).execute().data or [])
-    if meses:
-        mes = meses[0]["mes"]
-        filas = (cliente_db.table("kpi_ranking").select("usuario, puesto, total_agentes, tnps, tmg_seg, encuestas, "
-                                                        "llamadas, racha_tnps, racha_tmg, corte")
-                 .eq("campana", campana).eq("mes", mes).execute().data or [])
-        mia = next((f for f in filas if str(f.get("usuario", "")).lower() == usuario.lower()), None)
-        enc = sum(f.get("encuestas") or 0 for f in filas if f.get("tnps") is not None)
-        llam = sum(f.get("llamadas") or 0 for f in filas if f.get("tmg_seg") is not None)
-        out["campana"] = {
-            "mes": mes, "corte": max((f.get("corte") or "" for f in filas), default=""),
-            "tnps": (sum(float(f["tnps"]) * (f.get("encuestas") or 0) for f in filas if f.get("tnps") is not None) / enc)
-            if enc else None,
-            "tmg_seg": (sum(float(f["tmg_seg"]) * (f.get("llamadas") or 0) for f in filas
-                            if f.get("tmg_seg") is not None) / llam) if llam else None,
-        }
-        if mia:
-            out["ranking"] = {k: mia.get(k) for k in ("puesto", "total_agentes", "tnps", "tmg_seg", "encuestas",
-                                                       "llamadas", "racha_tnps", "racha_tmg", "corte")}
-    desde = (datetime.now() - timedelta(days=30)).date().isoformat()
-    patron = usuario.replace("\\", "\\\\").replace("_", "\\_").replace("%", "\\%")   # sin comodines
-    logros = (cliente_db.table("kpi_logros").select("medalla, fecha").ilike("usuario", patron)
-              .gte("fecha", desde).order("fecha", desc=True).limit(10).execute().data or [])
-    out["medallas"] = logros
-    return out

@@ -137,25 +137,6 @@ servicio externo gratuito (ej. [cron-job.org](https://cron-job.org)) cada
 CRON_SECRET>`. Un Master tambien puede dispararla a mano en cualquier
 momento desde **Mas -> "Verificar vencidos ahora"**.
 
-### Avisos de desempeno para agentes (TNPS / TMG)
-
-Los agentes tambien inician sesion en la web, en una vista reducida: su
-resumen del mes (puesto, TNPS, TMG, rachas, medallas recientes, via
-`GET /api/yo`) y el boton para activar las notificaciones. El resto del
-panel les responde 403.
-
-Los avisos los arma el app de escritorio cuando un supervisor carga un
-corte del reporte (alli vive la logica de rachas, medallas y ranking) y los
-manda a `POST /api/push/avisos` con su sesion de Supabase Auth
-(`Authorization: Bearer <access_token>`). La web valida ese token contra
-Supabase, exige rol Supervisor/Ejecutivo/Master con alcance sobre la
-campana, entrega solo a agentes de esa campana y no repite un aviso con la
-misma clave (`push_notificados`). Tipos de aviso:
-
-- racha de TNPS o TMG en riesgo en el dia en curso;
-- medalla ganada;
-- subida de puesto en el ranking del mes (maximo uno por dia).
-
 ## Capacidad y limites (plan gratuito de Supabase)
 
 Este proyecto corre sobre el plan gratuito de Supabase. El limite que

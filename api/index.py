@@ -50,14 +50,11 @@ def _error_no_manejado(e):
     return jsonify({"ok": False, "error": f"Error interno: {e}"}), 500
 
 
-def _requerir_sesion(permitir_agente=False):
-    """Sesion valida. Los agentes (rol Agente) solo entran a lo suyo: sus
-    avisos push y su resumen (permitir_agente=True); el resto del panel es
-    para Supervisor, Ejecutivo o Master."""
+def _requerir_sesion():
     sesion = sesion_desde_request(request)
     if not sesion:
         return None, _error("Sesion invalida o expirada. Inicia sesion de nuevo.", 401)
-    if sesion.get("rol") not in sh.ROLES_ADMIN and not (permitir_agente and sesion.get("rol") == sh.ROL_AGENTE):
+    if sesion.get("rol") not in sh.ROLES_ADMIN:
         return None, _error("Este panel es solo para Supervisor, Ejecutivo o Master.", 403)
     return sesion, None
 
@@ -92,10 +89,8 @@ def login():
     if str(registro.get("contrasena_hash", "")).strip() != sh.hash_password(password):
         return _error("Usuario o contrasena incorrectos.", 401)
     rol = sh.rol_de_registro(registro)
-    # Los agentes tambien entran, a una vista reducida: sus avisos (racha
-    # en riesgo, medallas, puesto) y su resumen del mes.
-    if rol not in sh.ROLES_ADMIN and rol != sh.ROL_AGENTE:
-        return _error("Este usuario no tiene acceso.", 403)
+    if rol not in sh.ROLES_ADMIN:
+        return _error("Este usuario no tiene permiso de Supervisor/Ejecutivo/Master.", 403)
     sesion = {
         "usuario": str(registro.get("usuario", "")).strip(),
         "nombre": str(registro.get("nombre_agente", "")).strip(),
@@ -446,7 +441,7 @@ def _vapid_keys():
 
 @app.route("/api/push/public-key", methods=["GET"])
 def push_public_key():
-    sesion, err = _requerir_sesion(permitir_agente=True)
+    sesion, err = _requerir_sesion()
     if err:
         return err
     try:
@@ -458,7 +453,7 @@ def push_public_key():
 
 @app.route("/api/push/suscribir", methods=["POST"])
 def push_suscribir():
-    sesion, err = _requerir_sesion(permitir_agente=True)
+    sesion, err = _requerir_sesion()
     if err:
         return err
     datos = request.get_json(silent=True) or {}
@@ -474,7 +469,7 @@ def push_suscribir():
 
 @app.route("/api/push/desuscribir", methods=["POST"])
 def push_desuscribir():
-    sesion, err = _requerir_sesion(permitir_agente=True)
+    sesion, err = _requerir_sesion()
     if err:
         return err
     datos = request.get_json(silent=True) or {}
@@ -573,80 +568,6 @@ def push_verificar():
         sh.marcar_notificado(cli, clave)
 
     return jsonify({"ok": True, "avisos_enviados": avisos_enviados})
-
-
-@app.route("/api/yo", methods=["GET"])
-def yo():
-    """Resumen del agente para su vista: su fila del ranking del mes, el
-    resultado de su campana y sus medallas recientes."""
-    sesion, err = _requerir_sesion(permitir_agente=True)
-    if err:
-        return err
-    try:
-        datos = sh.mi_desempeno(sh.cliente(), sesion["usuario"], sesion.get("campana", ""))
-    except Exception as e:
-        return _error(f"No se pudo leer tu resumen: {e}", 502)
-    return jsonify({"ok": True, **datos})
-
-
-def _usuario_desde_token_supabase():
-    """El app de escritorio se autentica con su sesion de Supabase Auth
-    (Authorization: Bearer <access_token>). Se valida contra Supabase y se
-    devuelve el usuario del app (app_metadata.usuario), o None."""
-    auth = request.headers.get("Authorization", "")
-    if not auth.startswith("Bearer "):
-        return None
-    return sh.usuario_de_token_supabase(auth[len("Bearer "):].strip())
-
-
-@app.route("/api/push/avisos", methods=["POST"])
-def push_avisos():
-    """Avisos de desempeno que arma el app de escritorio al cargar un corte
-    (racha en riesgo, medalla ganada, subio de puesto). Solo los puede
-    mandar un Supervisor/Ejecutivo/Master de esa campana, y solo llegan a
-    agentes de esa campana. Cada aviso tiene una 'clave' unica: si ya se
-    envio, no se repite."""
-    usuario = _usuario_desde_token_supabase()
-    if not usuario:
-        return _error("Sesion del app invalida.", 401)
-    cli = sh.cliente()
-    try:
-        _, registro = sh.buscar_agente(cli, usuario)
-    except Exception as e:
-        return _error(f"No se pudo validar el usuario: {e}", 502)
-    if not registro or sh.rol_de_registro(registro) not in sh.ROLES_ADMIN:
-        return _error("Solo un Supervisor, Ejecutivo o Master puede enviar avisos.", 403)
-    datos = request.get_json(silent=True) or {}
-    campana = str(datos.get("campana", "")).strip()
-    avisos = datos.get("avisos") or []
-    if not campana or not isinstance(avisos, list):
-        return _error("Faltan 'campana' y 'avisos'.")
-    sesion_emisor = {"rol": sh.rol_de_registro(registro), "campana": registro.get("campana", ""),
-                     "campanas_asignadas": sh.campanas_asignadas_de_registro(registro)}
-    if not sh.puede_ver_campana(sesion_emisor, campana):
-        return _error("Esa campana no esta a tu cargo.", 403)
-    try:
-        pub, priv, subject = _vapid_keys()
-    except Exception as e:
-        return _error(str(e), 500)
-    agentes_campana = {str(a.get("usuario", "")).strip().lower() for a in sh.listar_agentes(cli, campana=campana)}
-    subs_todas = sh.listar_suscripciones(cli)
-    enviados = omitidos = 0
-    for a in avisos[:500]:
-        destino = str(a.get("usuario", "")).strip()
-        clave = str(a.get("clave", "")).strip()
-        if not destino or not clave or destino.lower() not in agentes_campana:
-            omitidos += 1
-            continue
-        clave = f"kpi:{campana}:{clave}"[:300]
-        if sh.ya_notificado(cli, clave):
-            omitidos += 1
-            continue
-        payload = {"title": str(a.get("title", "MDY Call Reminder"))[:120],
-                   "body": str(a.get("body", ""))[:300], "url": "/"}
-        enviados += _enviar_a_usuarios([destino], subs_todas, payload, pub, priv, subject, cli)
-        sh.marcar_notificado(cli, clave)   # aunque no tenga el push activo: no se acumulan avisos viejos
-    return jsonify({"ok": True, "enviados": enviados, "omitidos": omitidos})
 
 
 @app.route("/api/salud", methods=["GET"])

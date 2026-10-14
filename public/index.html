@@ -39,7 +39,7 @@
   <div class="login-card">
     <img src="/icons/icon-192.png" alt="" class="login-logo">
     <h1>MDY Call Reminder Admin</h1>
-    <p class="login-sub">Supervisores: pendientes y agentes en vivo · Agentes: tus avisos y tu mes</p>
+    <p class="login-sub">Pendientes, agentes en vivo y reasignacion</p>
     <form id="form-login">
       <label>Usuario</label>
       <input type="text" id="in-usuario" autocomplete="username" required>
@@ -198,47 +198,6 @@
 </div>
 
 <!-- ---------------- SEGUIMIENTO (drill-in) ---------------- -->
-<!-- Vista del AGENTE: solo sus avisos y su resumen del mes (el panel
-     completo es para Supervisor / Ejecutivo / Master). -->
-<div id="pantalla-agente" class="pantalla" hidden>
-  <header class="topbar">
-    <div>
-      <strong id="agente-nombre">-</strong>
-      <span class="chip">Agente</span>
-    </div>
-  </header>
-  <main>
-    <div class="menu-list card">
-      <div class="divider-label">Mis avisos</div>
-      <p class="resumen" style="margin:0 2px 8px">Te avisamos en el celular cuando tu racha de TNPS o TMG esté en riesgo
-        en el día, cuando ganes una medalla y cuando subas en el ranking.</p>
-      <div class="menu-item" id="btn-push-agente">
-        <div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5a6 6 0 0 1 12 0c0 4 1.2 5.3 1.8 6H4.2c.6-.7 1.8-2 1.8-6Z"/><path d="M10 19a2 2 0 0 0 4 0"/></svg></div>
-        <div class="txt"><div class="t1">Notificaciones</div><div class="t2" id="push-estado-agente">Consultando...</div></div>
-      </div>
-      <div class="menu-item" id="btn-como-instalar-agente">
-        <div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v9"/><path d="m8.5 8.5 3.5 3.5 3.5-3.5"/><path d="M5 16.5v2a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></div>
-        <div class="txt"><div class="t1">Cómo instalar la app</div><div class="t2">En iPhone los avisos funcionan solo con la app instalada</div></div>
-      </div>
-    </div>
-
-    <div class="section-title"><h2>Mi mes</h2><span class="resumen" id="agente-corte"></span></div>
-    <div class="stat-grid" id="agente-kpis">
-      <div class="stat-tile stat-verde"><div class="num" id="agente-puesto">–</div><div class="lbl">Puesto en<br>el ranking</div></div>
-      <div class="stat-tile stat-amarillo"><div class="num" id="agente-tnps">–</div><div class="lbl">Mi TNPS<br><span id="agente-tnps-camp"></span></div></div>
-      <div class="stat-tile stat-rojo"><div class="num" id="agente-tmg">–</div><div class="lbl">Mi TMG<br><span id="agente-tmg-camp"></span></div></div>
-    </div>
-    <div class="card" id="agente-rachas"></div>
-
-    <div class="menu-list card" style="margin-top:14px">
-      <div class="menu-item peligro" id="btn-salir-agente">
-        <div class="ic ic-peligro"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 20.5H6a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2h4"/><path d="m16 16.5 4.5-4.5-4.5-4.5"/><path d="M20.5 12h-11"/></svg></div>
-        <div class="txt"><div class="t1">Cerrar sesión</div></div>
-      </div>
-    </div>
-  </main>
-</div>
-
 <div id="pantalla-seguimiento" class="pantalla" hidden>
   <header class="topbar">
     <button id="btn-volver-seguimiento" class="btn-icono">←</button>
