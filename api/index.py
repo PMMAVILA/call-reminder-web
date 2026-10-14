@@ -49,11 +49,31 @@ def _error_no_manejado(e):
     return jsonify({"ok": False, "error": f"Error interno: {e}"}), 500
 
 
+def _sesion_de_registro(registro):
+    return {
+        "usuario": str(registro.get("usuario", "")).strip(),
+        "nombre": str(registro.get("nombre_agente", "")).strip(),
+        "rol": sh.rol_de_registro(registro),
+        "campana": str(registro.get("campana", "") or "").strip(),
+        "campanas_asignadas": sh.campanas_asignadas_de_registro(registro),
+    }
+
+
 def _requerir_sesion():
-    sesion = sesion_desde_request(request)
-    if not sesion:
+    """Token valido Y usuario todavia activo en la base. El rol y las
+    campanas se toman de la base en cada pedido (no del token), asi una baja
+    o un cambio de rol se aplica al instante y no a las 12 h."""
+    token = sesion_desde_request(request)
+    if not token:
         return None, _error("Sesion invalida o expirada. Inicia sesion de nuevo.", 401)
-    if sesion.get("rol") not in sh.ROLES_ADMIN:
+    try:
+        _, registro = sh.buscar_agente(sh.cliente(), token.get("usuario"))
+    except Exception:
+        registro = None
+    if not registro:
+        return None, _error("Sesion invalida o expirada. Inicia sesion de nuevo.", 401)
+    sesion = _sesion_de_registro(registro)
+    if sesion["rol"] not in sh.ROLES_ADMIN:
         return None, _error("Este panel es solo para Supervisor, Ejecutivo o Master.", 403)
     return sesion, None
 
@@ -82,21 +102,14 @@ def login():
     try:
         _, registro = sh.buscar_agente(sh.cliente(), usuario)
     except Exception as e:
-        return _error(f"No se pudo conectar con la base de datos: {e}", 502)
+        return _error("No se pudo conectar con la base de datos.", 502)
     if not registro:
         return _error("Usuario o contrasena incorrectos.", 401)
     if str(registro.get("contrasena_hash", "")).strip() != sh.hash_password(password):
         return _error("Usuario o contrasena incorrectos.", 401)
-    rol = sh.rol_de_registro(registro)
-    if rol not in sh.ROLES_ADMIN:
+    sesion = _sesion_de_registro(registro)
+    if sesion["rol"] not in sh.ROLES_ADMIN:
         return _error("Este usuario no tiene permiso de Supervisor/Ejecutivo/Master.", 403)
-    sesion = {
-        "usuario": str(registro.get("usuario", "")).strip(),
-        "nombre": str(registro.get("nombre_agente", "")).strip(),
-        "rol": rol,
-        "campana": str(registro.get("campana", "") or "").strip(),
-        "campanas_asignadas": sh.campanas_asignadas_de_registro(registro),
-    }
     try:
         token = crear_token(sesion)
     except Exception as e:
