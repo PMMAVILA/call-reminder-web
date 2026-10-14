@@ -13,7 +13,7 @@ propias de la web (push_subs, push_notificados).
 """
 import hashlib
 import os
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from supabase import create_client
 
@@ -24,7 +24,15 @@ ROL_MASTER = "Master"
 ROLES_ADMIN = (ROL_SUPERVISOR, ROL_EJECUTIVO, ROL_MASTER)
 
 DEFAULT_SEMAFORO = {"semaforo_verde_min": 30, "semaforo_amarillo_min": 0}
-UMBRAL_LATIDO_SEG = 60
+# El escritorio late cada 60 s y considera conectado hasta 120 s sin latido
+# (datos_supabase.py / mdy_call_reminder.py): mismo umbral aca, para que un
+# agente no aparezca desconectado por momentos entre dos latidos.
+UMBRAL_LATIDO_SEG = 120
+# Atendidos que se traen hacia atras: alcanza para las analiticas de SLA de
+# los ultimos 7 dias (+1 de margen). Los pendientes se traen siempre, de
+# cualquier fecha.
+DIAS_ATENDIDOS = 8
+LOTE = 1000   # PostgREST devuelve como maximo 1000 filas por pedido
 
 _CLIENTE_CACHE = {"c": None}
 
@@ -275,16 +283,30 @@ def crear_campana(cliente_db, nombre):
 def listar_recordatorios_todos(cliente_db, fecha=None, status=None, usuarios_permitidos=None):
     if cliente_db is None:
         return []
+    """Pendientes (no atendidos) de cualquier fecha + atendidos de los
+    ultimos DIAS_ATENDIDOS dias, paginado de a LOTE filas. Antes se
+    descargaba todo el historial en cada refresco (y se cortaba en silencio
+    en la fila 1000)."""
+    if usuarios_permitidos is not None:
+        permitidos = list(usuarios_permitidos)
+        if not permitidos:
+            return []
+    desde = (datetime.now() - timedelta(days=DIAS_ATENDIDOS)).replace(microsecond=0).isoformat()
+    registros = []
     try:
-        query = cliente_db.table("agenda").select("*")
-        if status:
-            query = query.eq("status", status.strip())
-        if usuarios_permitidos is not None:
-            permitidos = list(usuarios_permitidos)
-            if not permitidos:
-                return []
-            query = query.in_("usuario", permitidos)
-        registros = query.execute().data or []
+        inicio = 0
+        while True:
+            query = cliente_db.table("agenda").select("*")
+            if status:
+                query = query.eq("status", status.strip())
+            if usuarios_permitidos is not None:
+                query = query.in_("usuario", permitidos)
+            query = query.or_(f"status.is.null,status.not.ilike.atenci*,fecha_hora_evento.gte.{desde}")
+            lote = query.order("id").range(inicio, inicio + LOTE - 1).execute().data or []
+            registros.extend(lote)
+            if len(lote) < LOTE:
+                break
+            inicio += LOTE
     except Exception:
         return []
     resultado = []
