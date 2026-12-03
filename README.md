@@ -1,3 +1,13 @@
+<p align="center"><img src="docs/readme/banner.svg" alt="Call Reminder Admin" width="100%"></p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-Flask-000000?logo=flask&logoColor=white" alt="Flask">
+  <img src="https://img.shields.io/badge/Vercel-serverless-000000?logo=vercel&logoColor=white" alt="Vercel">
+  <img src="https://img.shields.io/badge/Supabase-Postgres%20%2B%20RLS-3ECF8E?logo=supabase&logoColor=white" alt="Supabase">
+  <img src="https://img.shields.io/badge/PWA-Android%20%C2%B7%20iOS-5A0FC8?logo=pwa&logoColor=white" alt="PWA">
+  <img src="https://img.shields.io/badge/Web%20Push-VAPID-0F766E" alt="Web Push">
+</p>
+
 # MDY Call Reminder Admin
 
 Web movil responsiva e instalable (PWA) para que **Supervisor / Ejecutivo /
@@ -11,6 +21,22 @@ aparte ni un fork de esa app; es un frontend distinto sobre los mismos
 datos. (Hasta septiembre de 2026 este proyecto usaba Google Sheets — ver
 `MIGRACION_SUPABASE.md` en el repo de escritorio para el detalle completo
 de esa migracion; la hoja de Sheets ya no se usa.)
+
+## ✨ Bondades
+
+- **La operación en el bolsillo**: vencidos, agentes en mute y cumplimiento del día sin estar frente a la PC.
+- **Mismos datos que escritorio**: misma base, mismos usuarios y mismo semáforo; nada que sincronizar.
+- **Acciones directas**: reasignar un pendiente, dejar seguimiento, dar de alta agentes y campañas, y enviar configuración remota a un agente conectado.
+- **Analíticas listas**: pendientes por estado, tendencia de SLA de 7 días, ranking de vencidos y cumplimiento por campaña.
+- **Avisos push** cuando un pendiente pasa a "Vencido", solo a quien le corresponde y sin repetir.
+- **Segura**: la clave de Supabase vive solo en el servidor, sesión JWT de 12 h y filtro por rol y campaña en cada endpoint.
+- **Se instala como app** en Android e iOS, con las mismas animaciones de escritorio.
+
+## 🧭 Cómo funciona
+
+<p align="center"><img src="docs/readme/arquitectura.svg" alt="Cómo funciona Call Reminder Admin" width="100%"></p>
+
+---
 
 ## Que permite hoy
 
