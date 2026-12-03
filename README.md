@@ -32,6 +32,14 @@ de esa migracion; la hoja de Sheets ya no se usa.)
 - **Segura**: la clave de Supabase vive solo en el servidor, sesión JWT de 12 h y filtro por rol y campaña en cada endpoint.
 - **Se instala como app** en Android e iOS, con las mismas animaciones de escritorio.
 
+## 📸 Capturas
+
+> Capturas tomadas con **datos de demostración inventados**; no hay información real de clientes ni de asesores.
+
+<table>
+<tr><td align="center" width="25%"><img src="docs/readme/inicio.png" alt="Inicio: vencidos, mute y cumplimiento"><br><sub>Inicio: vencidos, mute y cumplimiento</sub></td><td align="center" width="25%"><img src="docs/readme/pendientes.png" alt="Pendientes con semáforo y acciones"><br><sub>Pendientes con semáforo y acciones</sub></td><td align="center" width="25%"><img src="docs/readme/envivo.png" alt="En vivo: quién está en mute"><br><sub>En vivo: quién está en mute</sub></td><td align="center" width="25%"><img src="docs/readme/analiticas.png" alt="Analíticas de SLA y vencidos"><br><sub>Analíticas de SLA y vencidos</sub></td></tr>
+</table>
+
 ## 🧭 Cómo funciona
 
 <p align="center"><img src="docs/readme/arquitectura.svg" alt="Cómo funciona Call Reminder Admin" width="100%"></p>
